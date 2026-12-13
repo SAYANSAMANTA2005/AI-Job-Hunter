@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hasValidSession } from "@/lib/auth";
 import { extractResume } from "@/lib/resume-parser";
 import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
+import { recordActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
     if (previous?.pathname && previous.pathname !== pathname) {
       try { await del(previous.pathname); } catch { /* old copy is harmless; metadata points to the new resume */ }
     }
+    await recordActivity({ kind: "resume_uploaded", title: "Master resume uploaded", description: `${profile.fileName} was parsed and saved as the active master resume.`, resumeFileName: profile.fileName, metadata: { size: profile.size, extractedCharacters: profile.extractedText.length, skillCount: profile.skills.length } });
     return NextResponse.json({
       success: true,
       resume: { fileName: profile.fileName, size: profile.size, mimeType, uploadedAt: profile.uploadedAt, pageCount: profile.pageCount, skills: profile.skills, extractedCharacters: profile.extractedText.length }
@@ -80,6 +82,7 @@ export async function DELETE(request: NextRequest) {
     const profile = await readPrivateJson<ResumeProfile | null>(PROFILE_PATH, null);
     if (profile?.pathname) await del(profile.pathname);
     await writePrivateJson(PROFILE_PATH, null);
+    await recordActivity({ kind: "resume_removed", title: "Master resume removed", description: "The active master resume was removed from private storage." });
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Unable to remove the stored resume." }, { status: 503 });
