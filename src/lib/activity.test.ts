@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeClientActivity } from "./activity";
+import { sanitizeClientActivity } from "./activity-validation";
 
 describe("sanitizeClientActivity", () => {
   it("accepts supported behaviour events and bounds match scores", () => {
