@@ -29,7 +29,7 @@ function safeFilename(value: string): string {
 
 export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
   const source = resume.extractedText.replace(/\u0000/g, "").slice(0, 40000);
-  const sourceLines = source.split(/\r?\n/).map(cleanLine).filter((line) => line.length >= 18);
+  const allSourceLines = source.split(/\r?\n/).map((line) => line.replace(/[\\t ]+/g, " ").trim()).filter(Boolean);\n  const sourceLines = allSourceLines.map(cleanLine).filter((line) => line.length >= 18);
   const sourceSkills = [...new Set(resume.skills.map((skill) => skill.trim()).filter(Boolean))];
   const jobText = `${job.role} ${job.description} ${job.requiredSkills.join(" ")}`.toLowerCase();
   const required = [...new Set(job.requiredSkills.map((skill) => skill.trim()).filter(Boolean))];
