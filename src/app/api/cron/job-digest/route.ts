@@ -7,12 +7,11 @@ export const maxDuration = 30;
 
 type Preferences = { email: string; enabled: boolean };
 type DigestLog = { sentOn: string; sentAt: string; jobs: number; messageId?: string };
-type JobPayload = {
-  jobs?: Array<{
-    role: string; company: string; location: string; match: number; type: string;
-    skills: string[]; url: string; posted: string; source: string;
-  }>;
+type JobRecord = {
+  role: string; company: string; location: string; match: number; type: string;
+  skills: string[]; url: string; posted: string; source: string;
 };
+type JobPayload = { jobs?: JobRecord[]; totalFetched?: number; sources?: Array<{ name: string; status: string; count: number }> };
 
 function indiaDate(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -31,23 +30,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const preferences = await readPrivateJson<Preferences | null>("workspace/notifications.json", null);
-  if (!preferences?.enabled || !preferences.email) {
-    return NextResponse.json({ sent: false, reason: "notifications_disabled" });
-  }
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) {
-    return NextResponse.json({ sent: false, reason: "mail_provider_not_configured" });
-  }
-
-  const date = indiaDate();
-  const previous = await readPrivateJson<DigestLog | null>("workspace/digest-log.json", null);
-  if (previous?.sentOn === date) {
-    return NextResponse.json({ sent: false, reason: "already_sent_today", sentOn: date });
-  }
-
   try {
+    // Run the private job collector every day even while the optional email provider is unconfigured.
     const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
     if (!host) throw new Error("Production application URL is unavailable.");
     const appUrl = host.startsWith("http") ? host : `https://${host}`;
@@ -59,11 +43,44 @@ export async function GET(request: NextRequest) {
     });
     if (!response.ok) throw new Error(`Job collection failed with HTTP ${response.status}`);
     const payload = await response.json() as JobPayload;
+    const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
+    const collectedAt = new Date().toISOString();
+    const date = indiaDate();
+
+    // Keep a latest snapshot for the dashboard and debugging; no resume or personal profile text is stored here.
+    await writePrivateJson("workspace/latest-jobs.json", {
+      collectedAt,
+      totalFetched: payload.totalFetched ?? jobs.length,
+      sourceStatuses: payload.sources ?? [],
+      jobs
+    });
+
+    const preferences = await readPrivateJson<Preferences | null>("workspace/notifications.json", null);
+    if (!preferences?.enabled || !preferences.email) {
+      return NextResponse.json({
+        collected: true, sent: false, reason: "notifications_disabled",
+        jobs: jobs.length, collectedAt
+      });
+    }
+
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.EMAIL_FROM;
+    if (!apiKey || !from) {
+      return NextResponse.json({
+        collected: true, sent: false, reason: "mail_provider_not_configured",
+        jobs: jobs.length, collectedAt
+      });
+    }
+
+    const previous = await readPrivateJson<DigestLog | null>("workspace/digest-log.json", null);
+    if (previous?.sentOn === date) {
+      return NextResponse.json({ collected: true, sent: false, reason: "already_sent_today", sentOn: date, jobs: jobs.length });
+    }
 
     const applications = await readPrivateJson<Array<{ job?: { url?: string } }>>("workspace/applications.json", []);
     const savedUrls = new Set(applications.map((item) => item.job?.url).filter((url): url is string => Boolean(url)));
     const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
-    const matches = (payload.jobs ?? [])
+    const matches = jobs
       .filter((job) => job.match >= 60 && !savedUrls.has(job.url))
       .filter((job) => {
         const published = Date.parse(job.posted);
@@ -74,9 +91,9 @@ export async function GET(request: NextRequest) {
 
     if (!matches.length) {
       await writePrivateJson("workspace/digest-log.json", {
-        sentOn: date, sentAt: new Date().toISOString(), jobs: 0
+        sentOn: date, sentAt: collectedAt, jobs: 0
       } satisfies DigestLog);
-      return NextResponse.json({ sent: false, reason: "no_new_matches", sentOn: date });
+      return NextResponse.json({ collected: true, sent: false, reason: "no_new_matches", sentOn: date });
     }
 
     const rows = matches.map((job) => {
@@ -104,11 +121,14 @@ export async function GET(request: NextRequest) {
     if (!mailResponse.ok) throw new Error(result.message || result.name || `Email provider returned HTTP ${mailResponse.status}`);
 
     await writePrivateJson("workspace/digest-log.json", {
-      sentOn: date, sentAt: new Date().toISOString(), jobs: matches.length,
+      sentOn: date, sentAt: collectedAt, jobs: matches.length,
       ...(result.id ? { messageId: result.id } : {})
     } satisfies DigestLog);
-    return NextResponse.json({ sent: true, jobs: matches.length, sentOn: date });
+    return NextResponse.json({ collected: true, sent: true, jobs: matches.length, sentOn: date });
   } catch (error) {
-    return NextResponse.json({ sent: false, error: error instanceof Error ? error.message : "Daily digest failed." }, { status: 500 });
+    return NextResponse.json({
+      collected: false, sent: false,
+      error: error instanceof Error ? error.message : "Daily job collection failed."
+    }, { status: 500 });
   }
 }
