@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { list } from "@vercel/blob";
 import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
 
-import { sanitizeClientActivity, type ActivityKind } from "./activity-validation";
+import type { ActivityKind } from "./activity-validation";
 export { sanitizeClientActivity } from "./activity-validation";
 export type { ActivityKind } from "./activity-validation";
 
