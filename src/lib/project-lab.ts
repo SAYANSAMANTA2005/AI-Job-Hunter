@@ -42,10 +42,6 @@ const RECIPES: Array<{ match: RegExp; recipe: Recipe }> = [
 function unique(values: string[]): string[] {
   return [...new Set(values.map((item) => item.trim()).filter(Boolean))];
 }
-function slug(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,64);
-}
-
 export function buildPortfolioProject(input: {
   id: string; createdAt: string; role: string; company: string; url: string;
   jobSkills: string[]; resumeSkills: string[];
