@@ -116,13 +116,21 @@ export default function Home() {
       setSources(data.sources ?? []);
       setMessage(data.jobs?.length ? `Loaded ${data.jobs.length} live opportunities from connected feeds.` : "No matching roles were found in the current feed snapshot.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load job feeds.");
+      const detail = reason instanceof Error ? reason.message : "Unknown network error";
+      setError(`Could not reach the job-feed API. Please refresh and try again. Details: ${detail}`);
     } finally { setJobLoading(false); }
   }, []);
 
   const loadActivity = useCallback(async () => {
-    const response = await fetch("/api/activity?limit=250", { cache: "no-store" });
-    if (response.ok) { const data = await response.json(); setActivityEvents(data.events ?? []); }
+    try {
+      const response = await fetch("/api/activity?limit=250", { cache: "no-store" });
+      if (!response.ok) throw new Error(`Activity API returned HTTP ${response.status}`);
+      const data = await response.json();
+      setActivityEvents(data.events ?? []);
+    } catch (reason) {
+      const detail = reason instanceof Error ? reason.message : "Unknown network error";
+      setError(`Could not load Activity Center history. ${detail}`);
+    }
   }, []);
 
   const loadWorkflow = useCallback(async () => {
@@ -152,10 +160,15 @@ export default function Home() {
   }, []);
 
   const loadProjects = useCallback(async () => {
-    const response = await fetch("/api/projects", { cache: "no-store" });
-    if (!response.ok) return;
-    const data = await response.json();
-    setProjects(data.projects ?? []);
+    try {
+      const response = await fetch("/api/projects", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Projects API returned HTTP ${response.status}`);
+      setProjects(data.projects ?? []);
+    } catch (reason) {
+      const detail = reason instanceof Error ? reason.message : "Unknown network error";
+      setError(`Could not load saved Project Lab plans. ${detail}`);
+    }
   }, []);
 
   const loadResume = useCallback(async () => {
@@ -451,9 +464,9 @@ export default function Home() {
   const applicationsPanel = <section className="panel applications-panel">
     <div className="panel-heading"><div><h2>Application tracker</h2><p>See exactly which opportunities you have saved and which you have marked as applied.</p></div><div className="application-heading-actions"><span className="count-pill">{appliedApplicationsCount} applied · {applications.length} tracked</span><button className="secondary-button export-button" onClick={exportApplicationsCsv} disabled={!applications.length}>Export CSV <ArrowUpRight size={12}/></button></div></div>
     <div className="application-filters"><label htmlFor="application-status-filter">Show jobs</label><select id="application-status-filter" value={applicationFilter} onChange={(event) => setApplicationFilter(event.target.value)}><option value="All">All tracked jobs</option>{STATUSES.map((status) => <option value={status} key={status}>{status}</option>)}</select><span>{visibleApplications.length} shown</span></div>
-    <p className="application-status-help"><strong>Applied</strong> means you have marked that you completed the application on the employer's website. It is not an employer-verified submission.</p>
+    <p className="application-status-help"><strong>Applied</strong> means you have marked that you completed the application on the employer&apos;s website. It is not an employer-verified submission.</p>
     {applications.length === 0 ? <div className="empty-tracker"><Bookmark size={22} /><b>No saved opportunities yet</b><p>Save a role in Job Discovery to add it here.</p><button className="secondary-button" onClick={() => setActive("Job Discovery")}>Explore jobs <ArrowUpRight size={13} /></button></div> :
-    visibleApplications.length === 0 ? <div className="empty-tracker"><Search size={22}/><b>No jobs with this status</b><p>Change the filter or update a job's status below.</p></div> :
+    visibleApplications.length === 0 ? <div className="empty-tracker"><Search size={22}/><b>No jobs with this status</b><p>Change the filter or update a job&apos;s status below.</p></div> :
     <div className="application-list">{visibleApplications.map((application) => <article className="application-row" key={application.id}>
       <div className="company-avatar">{application.job.company.slice(0,1).toUpperCase()}</div>
       <div className="application-info"><b>{application.job.role}</b><span>{application.job.company} · {application.job.location} · {application.job.source}</span><small>Status: <strong>{application.status}</strong> · Added {new Date(application.createdAt).toLocaleDateString()}{application.appliedAt ? ` · Marked applied ${new Date(application.appliedAt).toLocaleDateString()}` : ""}</small><a href={application.job.url} target="_blank" rel="noopener noreferrer">Open original listing <ExternalLink size={11} /></a><input className="application-note-input" type="text" placeholder="Add a private note…" aria-label={`Private note for ${application.job.role}`} defaultValue={application.notes} onBlur={(event) => void updateApplication(application.id, application.status, event.target.value)} /></div>
