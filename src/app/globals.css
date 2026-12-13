@@ -292,3 +292,5 @@ button:disabled{cursor:not-allowed;opacity:.55}
 
 .approval-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
 .approval-actions .secondary-button{min-height:29px;padding:0 10px;font-size:9px}
+
+.application-filters{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:15px 0 8px}.application-filters label{font-size:9px;font-weight:700;color:#62697c}.application-filters select{height:34px;min-width:150px;border:1px solid #e6e8ef;border-radius:7px;padding:0 9px;background:#fff;font:9px 'DM Sans';color:#4e5569}.application-filters>span{font-size:8px;color:#969bad}.application-status-help{font-size:8px;line-height:1.5;color:#858b9d;background:#f8f9fc;border:1px solid #eff0f4;border-radius:7px;padding:9px 11px;margin:0 0 12px}.application-status-help strong{color:#4f5c90}.application-info small strong{color:#665be2}.approval-notice{font-size:8px;line-height:1.55;color:#986b35;background:#fff9ef;border:1px solid #f3e5cd;border-radius:7px;padding:9px 10px;margin:9px 0 2px}
