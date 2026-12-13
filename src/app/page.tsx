@@ -5,7 +5,7 @@ import {
   Activity, ArrowUpRight, Bell, Bookmark, BriefcaseBusiness, CheckCircle2,
   ChevronRight, CloudUpload, ExternalLink, FileText, Github, LayoutDashboard,
   LockKeyhole, LogOut, Mail, RefreshCw, Search, Settings, Sparkles, Target,
-  Trash2, TrendingUp, Zap, History, ShieldCheck, Clock3, FileClock, CircleAlert
+  Trash2, TrendingUp, Zap, History, ShieldCheck, Clock3, FileClock
 } from "lucide-react";
 import type { Job } from "@/lib/jobs";
 import type { PortfolioProject } from "@/lib/project-lab";
@@ -221,7 +221,7 @@ export default function Home() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a"); link.href = url; link.download = data.version.fileName;
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-    await trackActivity({ kind: "job_viewed", title: "Saved resume version downloaded", description: `Downloaded tailored resume for ${data.version.role} at ${data.version.company}.`, role: data.version.role, company: data.version.company, jobUrl: data.version.jobUrl });
+    await trackActivity({ kind: "resume_downloaded", title: "Saved resume version downloaded", description: `Downloaded tailored resume for ${data.version.role} at ${data.version.company}.`, role: data.version.role, company: data.version.company, jobUrl: data.version.jobUrl });
   }
 
   async function login(password: string) {
@@ -323,7 +323,7 @@ export default function Home() {
       link.click();
       link.remove();
       URL.revokeObjectURL(objectUrl);
-      await trackActivity({ kind: "job_viewed", title: "Tailored resume DOCX downloaded", description: `Downloaded Word resume for ${tailoredJob.role} at ${tailoredJob.company}.`, role: tailoredJob.role, company: tailoredJob.company, jobUrl: tailoredJob.url });
+      await trackActivity({ kind: "resume_downloaded", title: "Tailored resume DOCX downloaded", description: `Downloaded Word resume for ${tailoredJob.role} at ${tailoredJob.company}.`, role: tailoredJob.role, company: tailoredJob.company, jobUrl: tailoredJob.url });
       setMessage("Editable Word resume downloaded. Review all details before applying.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Word export failed.");
