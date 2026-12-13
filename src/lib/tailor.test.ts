@@ -9,6 +9,7 @@ describe("evidence-based resume tailoring", () => {
       "Sayan Samanta",
       "Projects",
       "Built a local file search engine in C++ using SQLite and inverted indexing.",
+      "Built Python backend services with PostgreSQL database integration.",
       "Developed a React dashboard with REST API integration.",
       "Worked on a distributed key-value store in Java."
     ].join("\n")
@@ -32,7 +33,7 @@ describe("evidence-based resume tailoring", () => {
 
   it("selects evidence lines without inventing project facts", () => {
     const result = buildTailoredDraft(job, resume);
-    expect(result.markdown).toContain("Built a local file search engine in C++ using SQLite and inverted indexing.");
+    expect(result.markdown).toContain("Built Python backend services with PostgreSQL database integration.");
     expect(result.markdown).not.toContain("Expert in Docker");
     expect(result.analysis.evidenceLines).toBeGreaterThan(0);
   });
