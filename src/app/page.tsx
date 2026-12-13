@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   Activity, ArrowUpRight, Bell, BriefcaseBusiness, Building2, CheckCircle2,
   ChevronRight, CloudUpload, FileText, Github, LayoutDashboard, Mail,
@@ -18,7 +19,7 @@ const navigation = [
   { label: 'Settings', icon: Settings }
 ];
 
-function Stat({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string; note: string }) {
+function Stat({ icon, label, value, note }: { icon: ReactNode; label: string; value: string; note: string }) {
   return <article className="stat-card"><div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div><strong>{value}</strong><small>{note}</small></article>;
 }
 
