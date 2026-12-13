@@ -10,8 +10,16 @@ type ResumeProfile = { skills?: string[] };
 
 export async function GET(request: NextRequest) {
   if (!hasValidSession(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const projects = await readPrivateJson<PortfolioProject[]>(STORE_PATH, []);
-  return NextResponse.json({ projects });
+  try {
+    const projects = await readPrivateJson<PortfolioProject[]>(STORE_PATH, []);
+    return NextResponse.json({ projects, count: projects.length });
+  } catch (error) {
+    console.error("[projects:list] Failed to read private project storage", error);
+    return NextResponse.json({
+      error: "Project Lab storage is temporarily unavailable. Please retry.",
+      code: "PROJECT_STORAGE_READ_FAILED"
+    }, { status: 503 });
+  }
 }
 export async function POST(request: NextRequest) {
   if (!hasValidSession(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
