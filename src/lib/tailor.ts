@@ -14,7 +14,7 @@ export type ResumeSource = {
 };
 
 function cleanLine(value: string): string {
-  return value.replace(/[\t ]+/g, " ").replace(/^[-•*▪]+\s*/, "").trim();
+  return value.replace(/[\\t ]+/g, " ").replace(/^[-•*▪]+\\s*/, "").trim();
 }
 function keywordPresent(text: string, keyword: string): boolean {
   const needle = keyword.trim().toLowerCase();
@@ -28,8 +28,8 @@ function safeFilename(value: string): string {
 }
 
 export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
-  const source = resume.extractedText.replace(/\u0000/g, "").slice(0, 40000);
-  const allSourceLines = source.split(/\r?\n/).map((line) => line.replace(/[\t ]+/g, " ").trim()).filter(Boolean);
+  const source = resume.extractedText.replace(/\\u0000/g, "").slice(0, 40000);
+  const allSourceLines = source.split(/\\r?\\n/).map((line) => line.replace(/[\\t ]+/g, " ").trim()).filter(Boolean);
   const sourceLines = allSourceLines.map(cleanLine).filter((line) => line.length >= 18);
   const sourceSkills = [...new Set(resume.skills.map((skill) => skill.trim()).filter(Boolean))];
   const jobText = `${job.role} ${job.description} ${job.requiredSkills.join(" ")}`.toLowerCase();
@@ -57,10 +57,11 @@ export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
   ].join(" ");
 
   const evidence = relevantLines.length
-    ? relevantLines.map((line) => `- ${markdownEscape(line)}`).join("\n")
+    ? relevantLines.map((line) => `- ${markdownEscape(line)}`).join("\\n")
     : "- No sufficiently relevant bullet lines were extracted. Review the original resume and select relevant evidence manually.";
 
-  const preservedSource = sourceLines.map(markdownEscape).join("\n");
+  // Preserve every non-empty extracted line, including short names, headings and contact details.
+  const preservedSource = allSourceLines.map(markdownEscape).join("\\n");
 
   const markdown = [
     `# Resume draft — ${job.role} | ${job.company}`,
@@ -85,7 +86,7 @@ export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
     "",
     "## Skills requested by the job but not found in your resume",
     missingSkills.length
-      ? missingSkills.map((skill) => `- ${skill} — do not add as a claimed skill unless you genuinely have this experience.`).join("\n")
+      ? missingSkills.map((skill) => `- ${skill} — do not add as a claimed skill unless you genuinely have this experience.`).join("\\n")
       : "- No missing requested skill tags were detected (based only on the listing's extracted tags).",
     "",
     "## Final review checklist",
@@ -97,7 +98,7 @@ export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
     "## Full original resume content (preserved)",
     "> The original extracted text is included below so that contact information, education, dates, links and experience are not silently dropped from this draft.",
     preservedSource || "No source text was available."
-  ].join("\n");
+  ].join("\\n");
 
   const requiredMatched = required.filter((skill) => sourceSkills.some((known) => known.toLowerCase() === skill.toLowerCase()));
   return {
