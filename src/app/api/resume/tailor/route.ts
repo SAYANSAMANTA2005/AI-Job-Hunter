@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       jobUrl: url, fileName: result.fileName, markdown: result.markdown,
       analysis: result.analysis
     });
-    await recordActivity({ kind: "resume_tailored", title: "Role-specific resume version created", description: `Created ${result.fileName} for ${role} at ${company} using ${resume.fileName}.`, role, company, jobUrl: url, resumeVersionId: versionId, resumeFileName: result.fileName, metadata: { matchedSkills: result.analysis.matchedSkills.length, missingSkills: result.analysis.missingSkills.length, estimatedCoverage: result.analysis.estimatedCoverage ?? 0 } });
+    await recordActivity({ kind: "resume_tailored", title: "Role-specific resume version created", description: `Created ${result.fileName} for ${role} at ${company} using ${resume.fileName}.`, role, company, jobUrl: url, resumeVersionId: versionId, resumeFileName: result.fileName, metadata: { matchedSkills: result.analysis.matchedSkills.length, missingSkills: result.analysis.missingSkills.length, estimatedCoverage: result.analysis.estimatedCoverage ?? 0 } }).catch(() => undefined);
     return NextResponse.json({
       success: true,
       ...result,
