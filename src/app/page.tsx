@@ -8,6 +8,7 @@ import {
   Trash2, TrendingUp, Zap
 } from "lucide-react";
 import type { Job } from "@/lib/jobs";
+import type { PortfolioProject } from "@/lib/project-lab";
 
 type Application = {
   id: string; job: Job; status: "Saved" | "Applied" | "Assessment" | "Interview" | "Rejected" | "Offer" | "Closed";
@@ -85,6 +86,9 @@ export default function Home() {
   const [savingAlerts, setSavingAlerts] = useState(false);
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
   const [tailorResult, setTailorResult] = useState<{ markdown: string; fileName: string; sourceResume: string; analysis: { matchedSkills: string[]; missingSkills: string[]; estimatedCoverage: number | null; caveat: string } } | null>(null);
+  const [tailoredJob, setTailoredJob] = useState<Job | null>(null);
+  const [projects, setProjects] = useState<PortfolioProject[]>([]);
+  const [projectGenerating, setProjectGenerating] = useState(false);
 
   const checkSession = useCallback(async () => {
     const response = await fetch("/api/auth/me", { cache: "no-store" });
@@ -125,6 +129,13 @@ export default function Home() {
     setMailReady(Boolean(data.mailProviderReady));
   }, []);
 
+  const loadProjects = useCallback(async () => {
+    const response = await fetch("/api/projects", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    setProjects(data.projects ?? []);
+  }, []);
+
   const loadResume = useCallback(async () => {
     const response = await fetch("/api/resume", { cache: "no-store" });
     if (response.ok) {
@@ -137,9 +148,9 @@ export default function Home() {
   useEffect(() => {
     if (!authenticated) return;
     queueMicrotask(() => {
-      void Promise.all([loadJobs(), loadApplications(), loadResume(), loadNotifications()]);
+      void Promise.all([loadJobs(), loadApplications(), loadResume(), loadNotifications(), loadProjects()]);
     });
-  }, [authenticated, loadJobs, loadApplications, loadResume, loadNotifications]);
+  }, [authenticated, loadJobs, loadApplications, loadResume, loadNotifications, loadProjects]);
 
   const filteredJobs = useMemo(() => jobs.filter((job) => {
     const matchesType = filter === "All" || job.type === filter;
@@ -221,6 +232,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not tailor your resume.");
       setTailorResult(data);
+      setTailoredJob(job);
       setActive("Resume Studio");
       setMessage(`Prepared an evidence-based draft for ${job.role} at ${job.company}. Review it before using.`);
     } catch (reason) {
@@ -228,6 +240,35 @@ export default function Home() {
     } finally {
       setTailoringJobId(null);
     }
+  }
+
+  async function createProjectPlan() {
+    if (!tailoredJob) {
+      setError("Tailor a role first so the Project Lab can use its requirements.");
+      return;
+    }
+    setProjectGenerating(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/projects", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({job:tailoredJob})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not generate a project plan.");
+      setProjects((current) => [data.project, ...current.filter((item) => item.id !== data.project.id)]);
+      setActive("Project Lab");
+      setMessage("Saved a project blueprint. It is a plan, not a completed portfolio project.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not generate a project plan.");
+    } finally {
+      setProjectGenerating(false);
+    }
+  }
+  async function removeProject(id: string) {
+    const response = await fetch(`/api/projects?id=${encodeURIComponent(id)}`, {method:"DELETE"});
+    if (!response.ok) { setError("Could not remove this project plan."); return; }
+    setProjects((current) => current.filter((item) => item.id !== id));
   }
 
   async function saveNotifications(event: FormEvent) {
@@ -336,11 +377,27 @@ export default function Home() {
           <div className="tailor-analysis"><div><b>Matched skills</b><div className="skill-tags">{tailorResult.analysis.matchedSkills.map((skill) => <span key={skill}>{skill}</span>)}{tailorResult.analysis.matchedSkills.length === 0 && <small>None detected</small>}</div></div><div><b>Skills not found in your resume</b><div className="skill-tags">{tailorResult.analysis.missingSkills.map((skill) => <span className="gap-tag" key={skill}>{skill}</span>)}{tailorResult.analysis.missingSkills.length === 0 && <small>None detected from job tags</small>}</div></div></div>
           <p className="privacy-note">{tailorResult.analysis.caveat}</p>
           <pre className="draft-preview">{tailorResult.markdown}</pre>
-          <div className="draft-actions"><a className="primary-button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(tailorResult.markdown)}`} download={tailorResult.fileName}>Download tailored draft <ArrowUpRight size={14} /></a><button className="secondary-button" onClick={() => setTailorResult(null)}>Close draft</button></div>
+          <div className="draft-actions"><a className="primary-button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(tailorResult.markdown)}`} download={tailorResult.fileName}>Download tailored draft <ArrowUpRight size={14} /></a><button className="secondary-button" onClick={() => void createProjectPlan()} disabled={projectGenerating}>{projectGenerating ? "Generating…" : "Create skill-gap project plan"} <ArrowUpRight size={13} /></button><button className="secondary-button" onClick={() => setTailorResult(null)}>Close draft</button></div>
         </section>}
       </div>}
         {active === "Applications" && applicationsPanel}
-        {["Company Research","Project Lab","Settings"].includes(active) && <section className="panel placeholder-panel"><span className="quick-icon violet"><Sparkles size={19} /></span><h2>{active} workspace</h2><p>This module is not connected yet. The live job feeds, private resume storage, and application tracker are already functional.</p>{active === "Settings" && <>
+        {active === "Project Lab" && <section className="project-lab">
+          <div className="panel project-intro"><div className="eyebrow"><Sparkles size={13} /> PORTFOLIO BUILDER</div><h2>Build proof for your skill gaps.</h2><p>Turn job requirements missing from your master resume into a practical project plan. Every plan includes milestones and acceptance tests; it is not counted as completed experience.</p><button className="secondary-button" onClick={() => setActive("Job Discovery")}>Find a role to analyse <ArrowUpRight size={13} /></button></div>
+          {projects.length === 0 ? <section className="panel empty-projects"><Target size={24}/><b>No project plans saved yet</b><p>Tailor a job in Job Discovery, then create a skill-gap project plan from the analysis.</p></section> :
+            <div className="project-cards">{projects.map((project) => <article className="panel project-card" key={project.id}>
+              <div className="project-card-head"><div><span className="source-badge">Project blueprint</span><h3>{project.title}</h3><p>{project.targetRole} · {project.targetCompany}</p></div><button className="remove-button" aria-label="Delete project plan" title="Delete project plan" onClick={() => void removeProject(project.id)}><Trash2 size={14}/></button></div>
+              <p className="project-objective">{project.objective}</p>
+              <div className="skill-tags">{project.focusSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
+              {project.skillGaps.length > 0 && <p className="project-gap-note">Learning targets (not current qualifications): {project.skillGaps.join(", ")}</p>}
+              <div className="project-stack"><b>Suggested stack</b><span>{project.stack.join(" · ")}</span></div>
+              <details className="project-milestones"><summary>{project.milestones.length} milestones · {project.testingPlan.length} test requirements</summary>
+                {project.milestones.map((milestone,index) => <div className="milestone" key={milestone.title}><b>{index+1}. {milestone.title}</b><p>{milestone.outcome}</p><ul>{milestone.tasks.map((task) => <li key={task}>{task}</li>)}</ul><small>Accept when: {milestone.acceptanceCriteria.join(" ")}</small></div>)}
+                <div className="milestone"><b>Testing plan</b><ul>{project.testingPlan.map((item) => <li key={item}>{item}</li>)}</ul></div>
+              </details>
+              <div className="draft-actions"><a className="primary-button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(project.markdown)}`} download={`project-${project.id}.md`}>Download project brief <ArrowUpRight size={13}/></a><a className="link-button" href={project.sourceJobUrl} target="_blank" rel="noopener noreferrer">Original job <ExternalLink size={12}/></a></div>
+            </article>)}</div>}
+        </section>}
+        {["Company Research","Settings"].includes(active) && <section className="panel placeholder-panel"><span className="quick-icon violet"><Sparkles size={19} /></span><h2>{active} workspace</h2><p>This module is not connected yet. The live job feeds, private resume storage, resume tailoring and application tracker are already functional.</p>{active === "Settings" && <>
           <form className="notification-settings" onSubmit={saveNotifications}>
             <div className="panel-heading">
               <div><h3>Daily job email</h3><p>Receive your strongest new matches once a day.</p></div>
