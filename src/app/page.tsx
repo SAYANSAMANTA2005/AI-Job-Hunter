@@ -38,10 +38,6 @@ function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void>
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [alertEmail, setAlertEmail] = useState("");
-  const [alertsEnabled, setAlertsEnabled] = useState(false);
-  const [mailReady, setMailReady] = useState(false);
-  const [savingAlerts, setSavingAlerts] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -83,6 +79,10 @@ export default function Home() {
   const [resumeLoading, setResumeLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [alertEmail, setAlertEmail] = useState("");
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [mailReady, setMailReady] = useState(false);
+  const [savingAlerts, setSavingAlerts] = useState(false);
 
   const checkSession = useCallback(async () => {
     const response = await fetch("/api/auth/me", { cache: "no-store" });
