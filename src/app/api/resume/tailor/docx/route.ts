@@ -48,7 +48,8 @@ function paragraphsFromMarkdown(markdown: string): Paragraph[] {
     if (line.startsWith("- ")) {
       return new Paragraph({
         text: line.slice(2),
-        bullet: { indent: 300 },
+        bullet: { level: 0 },
+        indentation: { left: 360, hanging: 240 },
         spacing: { after: 50 }
       });
     }
