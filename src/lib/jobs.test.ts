@@ -40,7 +40,7 @@ describe("job providers", () => {
     const score = scoreJob({ role: "Backend Engineer Intern", location: "India", skills: ["Python", "PostgreSQL"], description: "", type: "Internship" });
     expect(score).toBeGreaterThan(50);
     expect(score).toBeLessThanOrEqual(100);
-    const jobs = normalizeRemoteOk([{ id: 1, company: "A", position: "Python Intern", url: "https://remoteok.com/jobs/1", location: "India", tags: ["python","internship"] }]);
+    const jobs = normalizeRemoteOk([{ id: 1, company: "A", position: "Python Software Engineer Intern", url: "https://remoteok.com/jobs/1", location: "India", tags: ["python","internship"] }]);
     expect(filterJobs(jobs, { type: "Internship" })).toHaveLength(1);
   });
 
