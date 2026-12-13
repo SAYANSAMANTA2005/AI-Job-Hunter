@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterJobs, normalizeArbeitnow, normalizeAshby, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
+import { filterJobs, normalizeArbeitnow, normalizeAshby, normalizeGreenhouse, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
 
 describe("job providers", () => {
   it("filters unrelated and senior jobs from a fresher-oriented software feed", () => {
