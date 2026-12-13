@@ -29,7 +29,6 @@ function safeFilename(value: string): string {
 
 export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
   const source = resume.extractedText.replace(/\u0000/g, "").slice(0, 40000);
-  const source = resume.extractedText.replace(/\u0000/g, "").slice(0, 40000);
   const allSourceLines = source.split(/\r?\n/).map((line) => line.replace(/[\t ]+/g, " ").trim()).filter(Boolean);
   const sourceLines = allSourceLines.map(cleanLine).filter((line) => line.length >= 18);
   const sourceSkills = [...new Set(resume.skills.map((skill) => skill.trim()).filter(Boolean))];
