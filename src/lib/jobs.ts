@@ -18,7 +18,12 @@ export type Job = {
 };
 
 type UnknownRecord = Record<string, unknown>;
-const DEFAULT_CANDIDATE_SKILLS = [\n  "C++", "Java", "Python", "JavaScript", "SQL", "Node.js", "Express",\n  "React", "Vite", "Tailwind CSS", "SQLite", "MySQL", "PostgreSQL"\n];\n\nconst PROFILE_SKILLS = [
+const DEFAULT_CANDIDATE_SKILLS = [
+  "C++", "Java", "Python", "JavaScript", "SQL", "Node.js", "Express",
+  "React", "Vite", "Tailwind CSS", "SQLite", "MySQL", "PostgreSQL"
+];
+
+const PROFILE_SKILLS = [
   "C++", "Python", "Java", "JavaScript", "TypeScript", "React", "Next.js",
   "Node.js", "Express", "SQL", "PostgreSQL", "MySQL", "SQLite", "Docker",
   "Linux", "Git", "REST API", "Redis", "Kafka", "Go", "Kubernetes",
