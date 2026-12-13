@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
 
     const preferences = await readPrivateJson<Preferences | null>("workspace/notifications.json", null);
     if (!preferences?.enabled || !preferences.email) {
+      await recordActivity({ kind: "email_skipped", title: "Daily digest not sent", description: "Email notifications are disabled or no recipient is configured." }).catch(() => undefined);
       return NextResponse.json({
         collected: true, sent: false, reason: "notifications_disabled",
         jobs: jobs.length, collectedAt
@@ -67,6 +68,7 @@ export async function GET(request: NextRequest) {
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM;
     if (!apiKey || !from) {
+      await recordActivity({ kind: "email_skipped", title: "Daily digest not sent", description: "Email provider credentials or verified sender are not configured." }).catch(() => undefined);
       return NextResponse.json({
         collected: true, sent: false, reason: "mail_provider_not_configured",
         jobs: jobs.length, collectedAt
@@ -75,6 +77,7 @@ export async function GET(request: NextRequest) {
 
     const previous = await readPrivateJson<DigestLog | null>("workspace/digest-log.json", null);
     if (previous?.sentOn === date) {
+      await recordActivity({ kind: "email_skipped", title: "Daily digest already sent", description: "A digest has already been sent for the current India calendar day." }).catch(() => undefined);
       return NextResponse.json({ collected: true, sent: false, reason: "already_sent_today", sentOn: date, jobs: jobs.length });
     }
 
@@ -91,6 +94,7 @@ export async function GET(request: NextRequest) {
       .slice(0, 15);
 
     if (!matches.length) {
+      await recordActivity({ kind: "email_skipped", title: "No new matching jobs to email", description: "No new roles met the digest criteria today." }).catch(() => undefined);
       await writePrivateJson("workspace/digest-log.json", {
         sentOn: date, sentAt: collectedAt, jobs: 0
       } satisfies DigestLog);
