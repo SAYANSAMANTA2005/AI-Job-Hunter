@@ -6,9 +6,11 @@ describe("job providers", () => {
     const jobs = [
       { id:"1", company:"A", role:"Software Engineer Intern", location:"Remote", mode:"Remote" as const, type:"Internship" as const, match:90, source:"Jobicy" as const, url:"https://example.com/1", skills:["Python"], posted:"2026-12-10" },
       { id:"2", company:"B", role:"Senior Staff Software Engineer", location:"Remote", mode:"Remote" as const, type:"Full-time" as const, match:99, source:"Jobicy" as const, url:"https://example.com/2", skills:["Python"], posted:"2026-12-10" },
-      { id:"3", company:"C", role:"Product Marketing Manager", location:"Remote", mode:"Remote" as const, type:"Full-time" as const, match:95, source:"Jobicy" as const, url:"https://example.com/3", skills:["Python"], posted:"2026-12-10" }
+      { id:"3", company:"C", role:"Product Marketing Manager", location:"Remote", mode:"Remote" as const, type:"Full-time" as const, match:95, source:"Jobicy" as const, url:"https://example.com/3", skills:["Python"], posted:"2026-12-10" },
+      { id:"4", company:"D", role:"SDE Intern", location:"India", mode:"Hybrid" as const, type:"Internship" as const, match:80, source:"Greenhouse" as const, url:"https://example.com/4", skills:["C++"], posted:"2026-12-10" },
+      { id:"5", company:"E", role:"Software Engineer", location:"Remote", mode:"Remote" as const, type:"Full-time" as const, match:95, source:"Greenhouse" as const, url:"https://example.com/5", skills:["Python"], posted:"2026-12-10", description:"Requires 3+ years of professional experience." }
     ];
-    expect(filterJobs(jobs).map((job) => job.id)).toEqual(["1"]);
+    expect(filterJobs(jobs).map((job) => job.id)).toEqual(["1","4"]);
   });
 
   it("normalizes Jobicy records and attributes the source", () => {
