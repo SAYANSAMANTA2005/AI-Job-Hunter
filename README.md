@@ -9,9 +9,12 @@ A private, single-user career workspace built with Next.js App Router and TypeSc
 - Candidate profile-based matching, improved by text extracted from the uploaded master resume.
 - Private PDF/DOCX storage in Vercel Blob, text extraction, secure download and replacement.
 - Private application tracker with saved/applied/assessment/interview/rejected/offer/closed states.
+- Evidence-based ATS resume drafts with verified-skill matching and explicit skill-gap warnings.
+- Role-aligned portfolio project plans with milestones, acceptance criteria, and test plans.
 - Daily Vercel scheduled digest endpoint and private recipient preferences; Resend delivery activates after a verified sender and API key are configured.
 - GitHub Actions for lint, tests and production build.
 - Docker Compose for local PostgreSQL and Redis services.
+- Mumbai-region Vercel Functions and private Blob storage, plus baseline security headers.
 
 ## Job-source compliance
 - Jobicy feed is polled at most once per hour and its original listing URLs remain attached.
