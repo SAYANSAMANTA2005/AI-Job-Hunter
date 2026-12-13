@@ -6,6 +6,9 @@ import { recordActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The collector fans out to public job feeds. Give the serverless request enough time
+// to return partial results even when one upstream feed is slow.
+export const maxDuration = 30;
 
 type ResumeProfile = { extractedText?: string };
 
@@ -21,7 +24,7 @@ async function fetchGreenhouseBoards(resumeText: string) {
     const response = await fetch(`https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs?content=true`, {
       headers: { Accept: "application/json", "User-Agent": "CareerPilotAI/0.1 personal-career-search" },
       next: { revalidate: 3600 },
-      signal: AbortSignal.timeout(10000)
+      signal: AbortSignal.timeout(8000)
     });
     if (!response.ok) throw new Error(`${board.name} returned HTTP ${response.status}`);
     return normalizeGreenhouse(await response.json(), board.name, resumeText);
@@ -71,7 +74,7 @@ export async function GET(request: NextRequest) {
   const [jobicyResult, jobicyApacResult, remoteOkResult, arbeitnowResult, ashbyResult, greenhouseResult] = await Promise.allSettled([
     fetch("https://jobicy.com/api/jobs?count=100", {
       headers: { Accept: "application/json", "User-Agent": "CareerPilotAI/0.1 personal-career-search" },
-      next: { revalidate: 3600 }, signal: AbortSignal.timeout(12000)
+      next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000)
     }).then(async (response) => {
       if (!response.ok) throw new Error(`Jobicy returned HTTP ${response.status}`);
       return normalizeJobicy(await response.json(), resumeText);
