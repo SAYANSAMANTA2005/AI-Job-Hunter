@@ -50,11 +50,11 @@ export async function POST(request: NextRequest) {
     const application: Application = { id: randomUUID(), job, status: "Saved", notes: "", createdAt: now, updatedAt: now };
     items.unshift(application);
     await writePrivateJson(STORE_PATH, items);
-    await recordActivity({ kind: "job_saved", title: "Opportunity saved", description: `${job.role} at ${job.company} was added to your tracker.`, jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match });
+    await recordActivity({ kind: "job_saved", title: "Opportunity saved", description: `${job.role} at ${job.company} was added to your tracker.`, jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match }).catch(() => undefined);
     const workflow = await readPrivateJson<{ mode?: string }>("workspace/application-workflow.json", { mode: "automatic" });
     if (workflow.mode === "automatic") {
-      await recordActivity({ kind: "application_queued", title: "Automatic application queued", description: "CareerPilot checked this listing for a supported submission integration.", jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match });
-      await recordActivity({ kind: "application_submission_blocked", title: "Automatic submission unavailable", description: "No verified submission adapter is configured for this employer portal. The listing remains in your tracker; no application was submitted.", jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, status: "unsupported_portal" });
+      await recordActivity({ kind: "application_queued", title: "Automatic application queued", description: "CareerPilot checked this listing for a supported submission integration.", jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match }).catch(() => undefined);
+      await recordActivity({ kind: "application_submission_blocked", title: "Automatic submission unavailable", description: "No verified submission adapter is configured for this employer portal. The listing remains in your tracker; no application was submitted.", jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, status: "unsupported_portal" }).catch(() => undefined);
     }
     return NextResponse.json({ application, status: "saved" }, { status: 201 });
   } catch { return NextResponse.json({ error: "Could not save this opportunity." }, { status: 503 }); }
@@ -73,7 +73,7 @@ export async function PATCH(request: NextRequest) {
     const now = new Date().toISOString();
     items[index] = { ...current, status: nextStatus, notes, updatedAt: now, ...(nextStatus === "Applied" && !current.appliedAt ? { appliedAt: now } : {}) };
     await writePrivateJson(STORE_PATH, items);
-    await recordActivity({ kind: "application_status_changed", title: "Application status updated", description: `${current.job.role} at ${current.job.company}: ${current.status} → ${nextStatus}.`, jobId: current.job.id, role: current.job.role, company: current.job.company, jobUrl: current.job.url, status: nextStatus });
+    await recordActivity({ kind: "application_status_changed", title: "Application status updated", description: `${current.job.role} at ${current.job.company}: ${current.status} → ${nextStatus}.`, jobId: current.job.id, role: current.job.role, company: current.job.company, jobUrl: current.job.url, status: nextStatus }).catch(() => undefined);
     return NextResponse.json({ application: items[index] });
   } catch { return NextResponse.json({ error: "Could not update the application." }, { status: 503 }); }
 }
