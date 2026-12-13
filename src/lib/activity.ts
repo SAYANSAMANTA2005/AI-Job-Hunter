@@ -5,7 +5,7 @@ import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
 export type ActivityKind =
   | "job_discovery_completed" | "job_viewed" | "job_opened" | "job_saved" | "job_dismissed"
   | "resume_uploaded" | "resume_removed" | "resume_tailored" | "resume_downloaded"
-  | "email_sent" | "email_failed" | "application_status_changed"
+  | "email_sent" | "email_failed" | "email_skipped" | "application_status_changed"
   | "approval_requested" | "approval_granted" | "approval_denied"
   | "application_queued" | "application_submission_blocked"
   | "application_submission_confirmed" | "application_submission_failed"
@@ -54,7 +54,7 @@ export async function recordActivity(event: Omit<ActivityEvent, "id" | "occurred
 }
 
 export async function readActivity(limit = 250): Promise<ActivityEvent[]> {
-  const safeLimit = Math.min(500, Math.max(1, limit));
+  const safeLimit = Number.isFinite(limit) ? Math.min(500, Math.max(1, Math.floor(limit))) : 250;
   const result = await list({ prefix: PREFIX, limit: 500 });
   const files = result.blobs.sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime()).slice(0, safeLimit);
   const events = await Promise.all(files.map((file) => readPrivateJson<ActivityEvent | null>(file.pathname, null)));
