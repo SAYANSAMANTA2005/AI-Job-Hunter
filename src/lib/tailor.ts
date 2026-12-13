@@ -52,12 +52,14 @@ export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
     relevantSourceSkills.length
       ? `Documented technical skills relevant to this role: ${relevantSourceSkills.join(", ")}.`
       : "The uploaded resume did not contain recognizable skills that could be matched to this posting.",
-    "All experience and project statements below are preserved from the source resume; verify formatting and dates before applying."
+    "The complete extracted source resume is preserved at the end of this draft; verify formatting and dates before applying."
   ].join(" ");
 
   const evidence = relevantLines.length
     ? relevantLines.map((line) => `- ${markdownEscape(line)}`).join("\n")
     : "- No sufficiently relevant bullet lines were extracted. Review the original resume and select relevant evidence manually.";
+
+  const preservedSource = sourceLines.map(markdownEscape).join("\n");
 
   const markdown = [
     `# Resume draft — ${job.role} | ${job.company}`,
@@ -90,7 +92,10 @@ export function buildTailoredDraft(job: TailoringJob, resume: ResumeSource) {
     "- Keep academic branch omitted unless the employer explicitly requests it. Never claim a Computer Science degree.",
     "- Add a missing skill only after confirming you can substantiate it in an interview.",
     "- Check that each selected evidence line still reflects your actual work and contribution.",
-    ""
+    "",
+    "## Full original resume content (preserved)",
+    "> The original extracted text is included below so that contact information, education, dates, links and experience are not silently dropped from this draft.",
+    preservedSource || "No source text was available."
   ].join("\n");
 
   const requiredMatched = required.filter((skill) => sourceSkills.some((known) => known.toLowerCase() === skill.toLowerCase()));
