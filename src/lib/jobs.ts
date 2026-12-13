@@ -289,7 +289,7 @@ export function normalizeGreenhouse(payload: unknown, board: string, resumeText 
   }).filter((job): job is Job => Boolean(job));
 }
 
-export function filterJobs(jobs: Job[], params: { q?: string; type?: string; location?: string; mode?: string; limit?: number }): Job[] {
+export function filterJobs(jobs: Job[], params: { q?: string; type?: string; location?: string; mode?: string; limit?: number } = {}): Job[] {
   const q = (params.q ?? "").trim().toLowerCase();
   const location = (params.location ?? "").trim().toLowerCase();
   return jobs.filter((job) => {
