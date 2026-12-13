@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterJobs, normalizeArbeitnow, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
+import { filterJobs, normalizeArbeitnow, normalizeAshby, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
 
 describe("job providers", () => {
   it("normalizes Jobicy records and attributes the source", () => {
