@@ -49,7 +49,7 @@ function paragraphsFromMarkdown(markdown: string): Paragraph[] {
       return new Paragraph({
         text: line.slice(2),
         bullet: { level: 0 },
-        indentation: { left: 360, hanging: 240 },
+        indent: { left: 360, hanging: 240 },
         spacing: { after: 50 }
       });
     }
