@@ -9,6 +9,8 @@ A private, single-user career workspace built with Next.js App Router and TypeSc
 - Candidate profile-based matching, improved by text extracted from the uploaded master resume.
 - Private PDF/DOCX storage in Vercel Blob, text extraction, secure download and replacement.
 - Private application tracker with saved/applied/assessment/interview/rejected/offer/closed states.
+- Activity Center with immutable private event records for job discovery, candidate actions, master resume changes, tailored resume versions, email delivery, approval decisions and application workflow outcomes.
+- Automatic application workflow preference and queue audit; currently blocks unsupported employer portals rather than claiming a submission.
 - Evidence-based ATS resume drafts with verified-skill matching and explicit skill-gap warnings.
 - Role-aligned portfolio project plans with milestones, acceptance criteria, and test plans.
 - Daily Vercel scheduled digest endpoint and private recipient preferences; Resend delivery activates after a verified sender and API key are configured.
@@ -33,7 +35,8 @@ Set `APP_ACCESS_PASSWORD`, `APP_SESSION_SECRET`, `BLOB_READ_WRITE_TOKEN`, and `C
 - This initial release is a single-user private workspace, not a multi-user SaaS.
 - Live feeds currently focus on remote roles. India-specific hybrid/on-site roles need additional compliant provider integrations.
 - Email delivery requires Gmail OAuth or SMTP authorization.
-- Company research, portfolio project generation, AI resume tailoring, and one-click application submission are not enabled yet.
+- Employer application submission adapters are not configured yet. Automatic mode queues saved roles and records unsupported portals as blocked; it does not submit applications until a verified employer/provider adapter is added.
+- Company research is not connected yet; portfolio project generation and evidence-based resume tailoring are available.
 - Never auto-submit an application or claim experience/skills that are not supported by the master resume.
 
 ## Candidate truthfulness rules
