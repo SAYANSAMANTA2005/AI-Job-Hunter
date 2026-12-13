@@ -30,9 +30,24 @@ export async function extractResume(buffer: Buffer, extension: "pdf" | "docx") {
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
         const page = await document.getPage(pageNumber);
         const content = await page.getTextContent();
-        pageTexts.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+        const rows = new Map<number, Array<{ x: number; text: string }>>();
+        for (const raw of content.items) {
+          if (!("str" in raw) || typeof raw.str !== "string" || !raw.str.trim()) continue;
+          const item = raw as { str: string; transform?: number[]; width?: number };
+          const x = item.transform?.[4] ?? 0;
+          const y = item.transform?.[5] ?? 0;
+          // Text fragments on the same PDF baseline are joined; rows are emitted top-to-bottom.
+          const rowKey = Math.round(y / 2) * 2;
+          const row = rows.get(rowKey) ?? [];
+          row.push({ x, text: item.str.trim() });
+          rows.set(rowKey, row);
+        }
+        const orderedRows = [...rows.entries()]
+          .sort((a, b) => b[0] - a[0])
+          .map(([, row]) => row.sort((a, b) => a.x - b.x).map((item) => item.text).join(" "));
+        pageTexts.push(orderedRows.join("\n"));
       }
-      text = pageTexts.join("\n");
+      text = pageTexts.join("\n\n");
     } finally {
       await document.destroy();
     }
