@@ -13,7 +13,7 @@ describe("evidence-based resume tailoring", () => {
       "Built Python backend services with PostgreSQL database integration.",
       "Developed a React dashboard with REST API integration.",
       "Worked on a distributed key-value store in Java."
-    ].join("\n")
+    ].join("\\n")
   };
   const job = {
     role: "Backend Engineer Intern",
@@ -36,6 +36,7 @@ describe("evidence-based resume tailoring", () => {
     const result = buildTailoredDraft(job, resume);
     expect(result.markdown).toContain("Built Python backend services with PostgreSQL database integration.");
     expect(result.markdown).not.toContain("Expert in Docker");
+    expect(result.markdown).toContain("Sayan Samanta");
     expect(result.markdown).toContain("sayan.samanta@example.com");
     expect(result.analysis.evidenceLines).toBeGreaterThan(0);
   });
