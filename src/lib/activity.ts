@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { list } from "@vercel/blob";
 import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
 
 export type ActivityKind =
@@ -11,26 +12,13 @@ export type ActivityKind =
   | "workflow_mode_changed";
 
 export type ActivityEvent = {
-  id: string;
-  kind: ActivityKind;
-  occurredAt: string;
-  title: string;
-  description: string;
-  jobId?: string;
-  role?: string;
-  company?: string;
-  jobUrl?: string;
-  match?: number;
-  resumeVersionId?: string;
-  resumeFileName?: string;
-  status?: string;
-  provider?: string;
-  externalReference?: string;
-  metadata?: Record<string, string | number | boolean>;
+  id: string; kind: ActivityKind; occurredAt: string; title: string; description: string;
+  jobId?: string; role?: string; company?: string; jobUrl?: string; match?: number;
+  resumeVersionId?: string; resumeFileName?: string; status?: string; provider?: string;
+  externalReference?: string; metadata?: Record<string, string | number | boolean>;
 };
 
-const STORE_PATH = "workspace/activity-events.json";
-const MAX_EVENTS = 1500;
+const PREFIX = "workspace/activity-events/";
 const SAFE_KINDS = new Set<ActivityKind>([
   "job_viewed", "job_opened", "job_dismissed", "approval_requested",
   "approval_granted", "approval_denied", "workflow_mode_changed", "resume_downloaded"
@@ -60,14 +48,15 @@ export function sanitizeClientActivity(input: unknown): Omit<ActivityEvent, "id"
 }
 
 export async function recordActivity(event: Omit<ActivityEvent, "id" | "occurredAt">): Promise<ActivityEvent> {
-  const events = await readPrivateJson<ActivityEvent[]>(STORE_PATH, []);
   const entry: ActivityEvent = { ...event, id: randomUUID(), occurredAt: new Date().toISOString() };
-  events.unshift(entry);
-  await writePrivateJson(STORE_PATH, events.slice(0, MAX_EVENTS));
+  await writePrivateJson(`${PREFIX}${entry.occurredAt.replace(/[:.]/g, "-")}-${entry.id}.json`, entry);
   return entry;
 }
 
 export async function readActivity(limit = 250): Promise<ActivityEvent[]> {
-  const events = await readPrivateJson<ActivityEvent[]>(STORE_PATH, []);
-  return events.slice(0, Math.min(500, Math.max(1, limit)));
+  const safeLimit = Math.min(500, Math.max(1, limit));
+  const result = await list({ prefix: PREFIX, limit: 500 });
+  const files = result.blobs.sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime()).slice(0, safeLimit);
+  const events = await Promise.all(files.map((file) => readPrivateJson<ActivityEvent | null>(file.pathname, null)));
+  return events.filter((event): event is ActivityEvent => Boolean(event));
 }
