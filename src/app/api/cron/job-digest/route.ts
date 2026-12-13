@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
+import { recordActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -124,8 +125,10 @@ export async function GET(request: NextRequest) {
       sentOn: date, sentAt: collectedAt, jobs: matches.length,
       ...(result.id ? { messageId: result.id } : {})
     } satisfies DigestLog);
+    await recordActivity({ kind: "email_sent", title: "Daily job digest sent", description: `Sent ${matches.length} new job matches to the configured recipient.`, provider: "Resend", externalReference: result.id, metadata: { jobs: matches.length } });
     return NextResponse.json({ collected: true, sent: true, jobs: matches.length, sentOn: date });
   } catch (error) {
+    await recordActivity({ kind: "email_failed", title: "Daily job digest failed", description: error instanceof Error ? error.message.slice(0, 450) : "Daily job collection failed." }).catch(() => undefined);
     return NextResponse.json({
       collected: false, sent: false,
       error: error instanceof Error ? error.message : "Daily job collection failed."
