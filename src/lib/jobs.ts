@@ -248,6 +248,47 @@ export function normalizeAshby(payload: unknown, board: string, resumeText = "")
   }).filter((job): job is Job => Boolean(job));
 }
 
+export function normalizeGreenhouse(payload: unknown, board: string, resumeText = ""): Job[] {
+  const rows = (payload as UnknownRecord | null)?.jobs;
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((raw): raw is UnknownRecord => typeof raw === "object" && raw !== null).map((job) => {
+    const title = str(job.title);
+    const rawLocation = job.location;
+    const locationObject = typeof rawLocation === "object" && rawLocation !== null
+      ? rawLocation as UnknownRecord
+      : null;
+    const offices = Array.isArray(job.offices)
+      ? job.offices.map((item) => str((item as UnknownRecord).name)).filter(Boolean)
+      : [];
+    const location = str(locationObject?.name, offices.join(" · ") || "Not specified");
+    const description = compactText(str(job.content));
+    const text = `${title} ${description}`.toLowerCase();
+    const mode: WorkMode = /remote|work from home|distributed team|anywhere in the world/.test(text)
+      ? "Remote"
+      : /hybrid/.test(text) ? "Hybrid"
+      : /on.site|on-site|onsite/.test(text) ? "On-site"
+      : "Unspecified";
+    const departments = Array.isArray(job.departments)
+      ? job.departments.map((item) => str((item as UnknownRecord).name)).filter(Boolean)
+      : [];
+    const tags = [...departments, ...offices, ...list(job.metadata)];
+    const type = employmentType([title, description.slice(0,1200)]);
+    return canonicalJob({
+      id: `greenhouse-${board.toLowerCase().replace(/[^a-z0-9]+/g,"-")}-${str(job.id || job.internal_job_id)}`,
+      company: board,
+      role: title,
+      location,
+      type,
+      url: safeUrl(job.absolute_url),
+      tags,
+      posted: dateText(job.updated_at || job.created_at),
+      description,
+      source: "Greenhouse",
+      mode
+    }, resumeText);
+  }).filter((job): job is Job => Boolean(job));
+}
+
 export function filterJobs(jobs: Job[], params: { q?: string; type?: string; location?: string; mode?: string; limit?: number }): Job[] {
   const q = (params.q ?? "").trim().toLowerCase();
   const location = (params.location ?? "").trim().toLowerCase();

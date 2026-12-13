@@ -77,6 +77,24 @@ describe("job providers", () => {
   });
 
 
+  it("normalizes public Greenhouse postings and keeps the employer URL", () => {
+    const jobs = normalizeGreenhouse({ jobs: [{
+      id: 1001,
+      title: "Backend Software Engineer Intern",
+      location: { name: "Bengaluru, India" },
+      absolute_url: "https://job-boards.greenhouse.io/point72/jobs/1001",
+      updated_at: "2026-12-10T00:00:00Z",
+      content: "<p>Build Python APIs and PostgreSQL services as an intern.</p>",
+      departments: [{ name: "Technology" }]
+    }] }, "Point72");
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].company).toBe("Point72");
+    expect(jobs[0].source).toBe("Greenhouse");
+    expect(jobs[0].type).toBe("Internship");
+    expect(jobs[0].url).toContain("job-boards.greenhouse.io");
+    expect(jobs[0].skills).toContain("Python");
+  });
+
   it("normalizes public Ashby postings, compensation, and location type", () => {
     const jobs = normalizeAshby({ jobs: [{
       title: "Software Engineer, New Grad 2027",
