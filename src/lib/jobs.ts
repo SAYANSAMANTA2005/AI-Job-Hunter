@@ -26,7 +26,7 @@ const PROFILE_SKILLS = [
   "Distributed Systems", "System Design", "Data Structures"
 ];
 const ROLE_TERMS = [
-  "software engineer", "software developer", "frontend", "front-end",
+  "software engineer", "software development engineer", "software developer", "sde", "swe", "ai/ml", "frontend", "front-end",
   "backend", "back-end", "full stack", "full-stack", "web developer",
   "web engineer", "platform engineer", "developer tools", "devops",
   "cloud engineer", "site reliability", "sre", "systems engineer",
@@ -296,7 +296,9 @@ export function filterJobs(jobs: Job[], params: { q?: string; type?: string; loc
     const searchable = `${job.role} ${job.company} ${job.location} ${job.skills.join(" ")} ${job.description ?? ""}`.toLowerCase();
     const title = job.role.toLowerCase();
     const matchesRole = ROLE_TERMS.some((term) => title.includes(term));
-    const seniorLevel = SENIOR_TERMS.some((term) => title.includes(term));
+    const seniorTitle = SENIOR_TERMS.some((term) => title.includes(term));
+    const requiresExperience = /\\b(?:2|3|4|5|6|7|8|9|10)\\+?\\s+years?\\s+(?:of\\s+)?(?:professional\\s+)?experience\\b/i.test(job.description ?? "");
+    const seniorLevel = seniorTitle || requiresExperience;
     const matchesQuery = !q || searchable.includes(q);
     const matchesType = !params.type || params.type === "All" || job.type === params.type;
     const matchesLocation = !location || location === "worldwide" || job.location.toLowerCase().includes(location) || /worldwide|anywhere|global/.test(job.location.toLowerCase());
