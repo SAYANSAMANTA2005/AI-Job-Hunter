@@ -289,3 +289,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .activity-event-head time{text-align:left}
  .automation-readiness{padding:11px}
 }
+
+.approval-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+.approval-actions .secondary-button{min-height:29px;padding:0 10px;font-size:9px}
