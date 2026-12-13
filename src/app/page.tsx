@@ -73,6 +73,8 @@ export default function Home() {
   const [sources, setSources] = useState<SourceInfo[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
+  const [workMode, setWorkMode] = useState("All");
+  const [locationFilter, setLocationFilter] = useState("All");
   const [jobLoading, setJobLoading] = useState(false);
   const [resumeLoading, setResumeLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -126,9 +128,15 @@ export default function Home() {
 
   const filteredJobs = useMemo(() => jobs.filter((job) => {
     const matchesType = filter === "All" || job.type === filter;
+    const matchesMode = workMode === "All" || job.mode === workMode;
+    const location = job.location.toLowerCase();
+    const matchesLocation = locationFilter === "All" ||
+      (locationFilter === "India" && /india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|noida|chennai|kolkata/.test(location)) ||
+      (locationFilter === "Europe" && /europe|germany|uk|united kingdom|france|netherlands|berlin|remote/.test(location)) ||
+      (locationFilter === "USA" && /united states|usa|us |new york|california|san francisco|seattle|austin/.test(location));
     const haystack = `${job.role} ${job.company} ${job.location} ${job.skills.join(" ")}`.toLowerCase();
-    return matchesType && haystack.includes(query.toLowerCase());
-  }), [jobs, filter, query]);
+    return matchesType && matchesMode && matchesLocation && haystack.includes(query.toLowerCase());
+  }), [jobs, filter, workMode, locationFilter, query]);
   const savedUrls = useMemo(() => new Set(applications.map((application) => application.job.url)), [applications]);
   const highMatches = jobs.filter((job) => job.match >= 70).length;
   const appliedCount = applications.filter((item) => item.status !== "Saved" && item.status !== "Closed").length;
@@ -195,10 +203,12 @@ export default function Home() {
   if (!authenticated) return <LoginScreen onLogin={login} />;
 
   const jobPanel = <section className="panel job-panel">
-    <div className="panel-heading"><div><h2>{active === "Overview" ? "Recommended opportunities" : "Live job opportunities"}</h2><p>Roles collected from public remote-job feeds and ranked against your skills.</p></div><button className="link-button" onClick={() => void loadJobs()} disabled={jobLoading}><RefreshCw size={13} className={jobLoading ? "spin" : ""} /> Refresh feeds</button></div>
+    <div className="panel-heading"><div><h2>{active === "Overview" ? "Recommended opportunities" : "Live job opportunities"}</h2><p>Roles collected from public job feeds and ranked against your skills.</p></div><button className="link-button" onClick={() => void loadJobs()} disabled={jobLoading}><RefreshCw size={13} className={jobLoading ? "spin" : ""} /> Refresh feeds</button></div>
     <div className="search-controls">
       <label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search roles, companies or skills…" /></label>
       <select aria-label="Filter by job type" value={filter} onChange={(event) => setFilter(event.target.value)}><option>All</option><option>Internship</option><option>Full-time</option><option>Contract</option><option>Part-time</option></select>
+      <select aria-label="Filter by location region" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option>All</option><option>India</option><option>Europe</option><option>USA</option></select>
+      <select aria-label="Filter by work mode" value={workMode} onChange={(event) => setWorkMode(event.target.value)}><option>All</option><option>Remote</option><option>Hybrid</option><option>On-site</option><option>Unspecified</option></select>
     </div>
     {jobLoading && jobs.length === 0 && <p className="empty-state">Fetching live remote opportunities…</p>}
     <div className="job-list">{filteredJobs.map((job) => <article className="job-row" key={job.id}>
@@ -257,7 +267,7 @@ export default function Home() {
           <div className="dashboard-grid"><div>{jobPanel}</div><div className="right-column">{resumePanel}<section className="panel integrations-panel"><div className="panel-heading"><div><h2>Job sources</h2><p>Connection status and source attribution.</p></div><Activity className="subtle-icon" size={18} /></div>{sources.map((source) => <div className="integration-row" key={source.name}><span className="integration-icon"><BriefcaseBusiness /></span><div><b>{source.name}</b><small>{source.count} listings loaded · credited at source</small></div><span className={source.status === "connected" ? "connection-state connected" : "connection-state"}>{source.status === "connected" ? "Connected" : "Unavailable"}</span></div>)}<div className="integration-row"><span className="integration-icon"><Mail /></span><div><b>Email digests</b><small>Needs Gmail OAuth or SMTP authorization</small></div><span className="connection-state">Not connected</span></div></section></div></div>
         </>}
 
-        {active === "Job Discovery" && <>{jobPanel}<div className="source-footnotes"><p><b>Jobicy:</b> public remote jobs feed; listings are delayed and refreshed no more than once per hour.</p><p><b>Remote OK:</b> public remote jobs feed; credit and original links are displayed.</p></div></>}
+        {active === "Job Discovery" && <>{jobPanel}<div className="source-footnotes"><p><b>Jobicy:</b> public remote jobs feed; listings are delayed and refreshed no more than once per hour.</p><p><b>Remote OK:</b> public remote jobs feed; credit and original links are displayed.</p><p><b>Arbeitnow:</b> mainly Europe-focused job feed; source and employer links are retained.</p></div></>}
         {active === "Resume Studio" && <div className="resume-workspace">{resumePanel}<section className="panel"><div className="panel-heading"><div><h2>Resume matching profile</h2><p>Skills extracted from your uploaded resume inform opportunity scoring.</p></div><Sparkles className="subtle-icon" size={18} /></div>{resume ? <><div className="resume-summary"><b>{resume.skills.length} recognizable skills found</b><p>{resume.extractedCharacters.toLocaleString()} characters extracted from {resume.fileName}. Scanned/image-only resumes need OCR and are not silently guessed.</p></div><div className="skill-tags resume-skills">{resume.skills.map((skill) => <span key={skill}>{skill}</span>)}</div></> : <p className="empty-state">Upload your master resume to activate personalized skill matching. The current opportunity score uses the candidate skills configured in this project.</p>}</section></div>}
         {active === "Applications" && applicationsPanel}
         {["Company Research","Project Lab","Settings"].includes(active) && <section className="panel placeholder-panel"><span className="quick-icon violet"><Sparkles size={19} /></span><h2>{active} workspace</h2><p>This module is not connected yet. The live job feeds, private resume storage, and application tracker are already functional.</p>{active === "Settings" && <div className="settings-status"><div><b>Workspace security</b><span>Password-protected session with HTTP-only signed cookie.</span></div><div><b>Resume storage</b><span>Private Vercel Blob store in Mumbai region.</span></div><div><b>Notifications</b><span>Email delivery requires Gmail OAuth or SMTP credentials.</span></div></div>}</section>}

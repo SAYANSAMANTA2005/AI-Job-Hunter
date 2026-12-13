@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterJobs, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
+import { filterJobs, normalizeArbeitnow, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
 
 describe("job providers", () => {
   it("normalizes Jobicy records and attributes the source", () => {
@@ -34,4 +34,26 @@ describe("job providers", () => {
     const jobs = normalizeRemoteOk([{ id: 1, company: "A", position: "Python Intern", url: "https://remoteok.com/jobs/1", location: "India", tags: ["python","internship"] }]);
     expect(filterJobs(jobs, { type: "Internship" })).toHaveLength(1);
   });
+
+  it("normalizes Arbeitnow jobs and keeps onsite/hybrid information conservative", () => {
+    const jobs = normalizeArbeitnow({ data: [{
+      slug: "sample-remote-role", company_name: "Sample Co", title: "Junior Backend Developer",
+      location: "Berlin, Germany", remote: true, job_types: ["Full-time"],
+      tags: ["Python", "PostgreSQL"], url: "https://www.arbeitnow.com/view/sample-remote-role",
+      created_at: "2026-12-01T00:00:00Z", description: "Build Python services."
+    }] });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].source).toBe("Arbeitnow");
+    expect(jobs[0].mode).toBe("Remote");
+  });
+
+  it("does not infer a hybrid or onsite mode when the source is ambiguous", () => {
+    const jobs = normalizeArbeitnow({ data: [{
+      slug: "unknown", company_name: "Sample", title: "Developer",
+      location: "Munich, Germany", remote: false, job_types: [],
+      url: "https://www.arbeitnow.com/view/unknown", description: "Software team."
+    }] });
+    expect(jobs[0].mode).toBe("Unspecified");
+  });
+
 });

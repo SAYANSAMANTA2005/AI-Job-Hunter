@@ -9,7 +9,7 @@ export type Job = {
   mode: WorkMode;
   type: EmploymentType;
   match: number;
-  source: "Jobicy" | "Remote OK" | "Greenhouse" | "Lever";
+  source: "Jobicy" | "Remote OK" | "Arbeitnow" | "Greenhouse" | "Lever";
   url: string;
   skills: string[];
   posted: string;
@@ -92,7 +92,7 @@ export function scoreJob(job: Pick<Job, "role" | "location" | "skills" | "descri
 }
 function canonicalJob(data: {
   id: string; company: string; role: string; location: string; type: EmploymentType;
-  url: string; tags: string[]; posted: string; description: string; salary?: string; source: Job["source"];
+  url: string; tags: string[]; posted: string; description: string; salary?: string; source: Job["source"]; mode?: WorkMode;
 }, resumeText: string): Job | null {
   if (!data.role || !data.company || !data.url) return null;
   const description = compactText(data.description).slice(0, 5000);
@@ -101,7 +101,7 @@ function canonicalJob(data: {
     company: data.company,
     role: data.role,
     location: data.location || "Remote",
-    mode: "Remote",
+    mode: data.mode ?? "Remote",
     type: data.type,
     match: 0,
     source: data.source,
@@ -164,7 +164,38 @@ export function normalizeRemoteOk(payload: unknown, resumeText = ""): Job[] {
   }).filter((job): job is Job => Boolean(job));
 }
 
-export function filterJobs(jobs: Job[], params: { q?: string; type?: string; location?: string; limit?: number }): Job[] {
+
+export function normalizeArbeitnow(payload: unknown, resumeText = ""): Job[] {
+  const data = (payload as UnknownRecord | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.map((raw) => {
+    const job = raw as UnknownRecord;
+    const description = str(job.description);
+    const remote = job.remote === true || str(job.remote).toLowerCase() === "true";
+    const descriptionLower = description.toLowerCase();
+    const location = str(job.location, remote ? "Remote / Europe" : "Europe");
+    const mode: WorkMode = remote ? "Remote"
+      : /hybrid/.test(descriptionLower) ? "Hybrid"
+      : /on.site|office.based|on-site/.test(descriptionLower) ? "On-site"
+      : "Unspecified";
+    const tags = [...list(job.tags), ...list(job.job_types)];
+    return canonicalJob({
+      id: `arbeitnow-${str(job.slug || job.id)}`,
+      company: str(job.company_name),
+      role: str(job.title),
+      location: remote && !location.toLowerCase().includes("remote") ? `${location} · Remote` : location,
+      type: employmentType(list(job.job_types)),
+      url: safeUrl(job.url),
+      tags,
+      posted: str(job.created_at),
+      description,
+      source: "Arbeitnow",
+      mode
+    }, resumeText);
+  }).filter((job): job is Job => Boolean(job));
+}
+
+export function filterJobs(jobs: Job[], params: { q?: string; type?: string; location?: string; mode?: string; limit?: number }): Job[] {
   const q = (params.q ?? "").trim().toLowerCase();
   const location = (params.location ?? "").trim().toLowerCase();
   return jobs.filter((job) => {
@@ -172,6 +203,7 @@ export function filterJobs(jobs: Job[], params: { q?: string; type?: string; loc
     const matchesQuery = !q || searchable.includes(q);
     const matchesType = !params.type || params.type === "All" || job.type === params.type;
     const matchesLocation = !location || location === "worldwide" || job.location.toLowerCase().includes(location) || /worldwide|anywhere|global/.test(job.location.toLowerCase());
-    return matchesQuery && matchesType && matchesLocation;
+    const matchesMode = !params.mode || params.mode === "All" || job.mode === params.mode;
+    return matchesQuery && matchesType && matchesLocation && matchesMode;
   }).sort((a, b) => b.match - a.match || Date.parse(b.posted) - Date.parse(a.posted)).slice(0, params.limit ?? 100);
 }
