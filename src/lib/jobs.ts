@@ -1,9 +1,176 @@
+export type EmploymentType = "Internship" | "Full-time" | "Contract" | "Part-time" | "Other";
+export type WorkMode = "Remote" | "Hybrid" | "On-site" | "Unspecified";
+
 export type Job = {
-  id: string; company: string; role: string; location: string; mode: 'Remote'|'Hybrid'|'On-site';
-  type: 'Internship'|'Full-time'; match: number; source: string; url: string; skills: string[]; posted: string;
+  id: string;
+  company: string;
+  role: string;
+  location: string;
+  mode: WorkMode;
+  type: EmploymentType;
+  match: number;
+  source: "Jobicy" | "Remote OK" | "Greenhouse" | "Lever";
+  url: string;
+  skills: string[];
+  posted: string;
+  description?: string;
+  salary?: string;
 };
-export const seedJobs: Job[] = [
- {id:'sample-1',company:'Example AI Labs',role:'Backend Engineering Intern',location:'India',mode:'Remote',type:'Internship',match:94,source:'Sample data',url:'https://example.com/jobs/backend-intern',skills:['Python','FastAPI','PostgreSQL','Docker'],posted:'Sample'},
- {id:'sample-2',company:'Example Systems',role:'Software Engineer - New Grad',location:'Bengaluru, India',mode:'Hybrid',type:'Full-time',match:87,source:'Sample data',url:'https://example.com/jobs/new-grad',skills:['Java','Distributed Systems','SQL'],posted:'Sample'},
- {id:'sample-3',company:'Example DevTools',role:'Full Stack Developer Intern',location:'Worldwide',mode:'Remote',type:'Internship',match:82,source:'Sample data',url:'https://example.com/jobs/fullstack',skills:['TypeScript','React','Node.js'],posted:'Sample'}
+
+type UnknownRecord = Record<string, unknown>;
+const PROFILE_SKILLS = [
+  "C++", "Python", "Java", "JavaScript", "TypeScript", "React", "Next.js",
+  "Node.js", "Express", "SQL", "PostgreSQL", "MySQL", "SQLite", "Docker",
+  "Linux", "Git", "REST API", "Redis", "Kafka", "Go", "Kubernetes",
+  "AWS", "CI/CD", "Machine Learning", "TensorFlow", "PyTorch", "NLP",
+  "Distributed Systems", "System Design", "Data Structures"
 ];
+const ROLE_TERMS = [
+  "software engineer", "software developer", "frontend", "front-end",
+  "backend", "back-end", "full stack", "full-stack", "web developer",
+  "web engineer", "platform engineer", "developer tools", "devops",
+  "cloud engineer", "site reliability", "sre", "systems engineer",
+  "infrastructure", "machine learning engineer", "ai engineer",
+  "data engineer", "qa automation", "test automation", "mobile developer"
+];
+const EARLY_TERMS = ["intern", "internship", "graduate", "new grad", "entry level", "entry-level", "junior", "associate", "trainee"];
+const SENIOR_TERMS = ["staff engineer", "principal", "director", "head of", "vice president", "vp ", "10+ years", "8+ years", "7+ years", "senior manager"];
+
+function str(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value.trim() : value == null ? fallback : String(value).trim();
+}
+function list(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((item) => str(item)).filter(Boolean);
+  return typeof value === "string" ? value.split(/[,|]/).map((item) => item.trim()).filter(Boolean) : [];
+}
+function safeUrl(value: unknown): string {
+  const candidate = str(value);
+  try {
+    const url = new URL(candidate);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+function employmentType(values: string[]): EmploymentType {
+  const value = values.join(" ").toLowerCase();
+  if (value.includes("intern")) return "Internship";
+  if (value.includes("part-time") || value.includes("part time")) return "Part-time";
+  if (value.includes("contract") || value.includes("freelance")) return "Contract";
+  if (value.includes("full-time") || value.includes("full time") || value.includes("permanent")) return "Full-time";
+  return "Other";
+}
+function compactText(value: string): string {
+  return value.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
+}
+function extractSkills(text: string, tags: string[]): string[] {
+  const haystack = ` ${text.toLowerCase()} ${tags.join(" ").toLowerCase()} `;
+  return PROFILE_SKILLS.filter((skill) => {
+    const term = skill.toLowerCase();
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^a-z0-9+#.])${escaped}([^a-z0-9+#.]|$)`, "i").test(haystack);
+  }).slice(0, 8);
+}
+export function scoreJob(job: Pick<Job, "role" | "location" | "skills" | "description" | "type">, resumeText = ""): number {
+  const title = job.role.toLowerCase();
+  const content = `${job.role} ${job.description ?? ""} ${job.skills.join(" ")} ${resumeText}`.toLowerCase();
+  const matchedSkills = PROFILE_SKILLS.filter((skill) => {
+    const needle = skill.toLowerCase();
+    return content.includes(needle) && (resumeText.toLowerCase().includes(needle) || job.skills.some((tag) => tag.toLowerCase() === needle) || title.includes(needle));
+  });
+  const roleHits = ROLE_TERMS.filter((term) => title.includes(term)).length;
+  const early = EARLY_TERMS.some((term) => title.includes(term));
+  const senior = SENIOR_TERMS.some((term) => title.includes(term));
+  const location = job.location.toLowerCase();
+  const indiaOrWorldwide = /india|worldwide|anywhere|global|asia|apac/.test(location);
+  const skillPoints = Math.min(48, matchedSkills.length * 7);
+  const rolePoints = roleHits ? 20 : 7;
+  const earlyPoints = early ? 20 : 8;
+  const locationPoints = indiaOrWorldwide ? 10 : 6;
+  return Math.max(5, Math.min(98, skillPoints + rolePoints + earlyPoints + locationPoints - (senior ? 28 : 0)));
+}
+function canonicalJob(data: {
+  id: string; company: string; role: string; location: string; type: EmploymentType;
+  url: string; tags: string[]; posted: string; description: string; salary?: string; source: Job["source"];
+}, resumeText: string): Job | null {
+  if (!data.role || !data.company || !data.url) return null;
+  const description = compactText(data.description).slice(0, 5000);
+  const job: Job = {
+    id: data.id || data.url,
+    company: data.company,
+    role: data.role,
+    location: data.location || "Remote",
+    mode: "Remote",
+    type: data.type,
+    match: 0,
+    source: data.source,
+    url: data.url,
+    skills: extractSkills(`${data.role} ${description}`, data.tags),
+    posted: data.posted || "Date not supplied",
+    description,
+    ...(data.salary ? { salary: data.salary } : {})
+  };
+  job.match = scoreJob(job, resumeText);
+  return job;
+}
+
+export function normalizeJobicy(payload: unknown, resumeText = ""): Job[] {
+  const jobs = (payload as UnknownRecord | null)?.jobs;
+  if (!Array.isArray(jobs)) return [];
+  return jobs.map((raw) => {
+    const job = raw as UnknownRecord;
+    const types = list(job.jobType);
+    const min = str(job.salaryMin);
+    const max = str(job.salaryMax);
+    const currency = str(job.salaryCurrency);
+    const salary = min && max ? `${currency} ${min}–${max} / ${str(job.salaryPeriod)}`.trim() : "";
+    return canonicalJob({
+      id: `jobicy-${str(job.id)}`,
+      company: str(job.companyName),
+      role: str(job.jobTitle),
+      location: str(job.jobGeo, "Remote"),
+      type: employmentType(types),
+      url: safeUrl(job.url),
+      tags: [...list(job.jobIndustry), ...types, str(job.jobLevel)],
+      posted: str(job.pubDate),
+      description: str(job.jobExcerpt || job.jobDescription),
+      salary,
+      source: "Jobicy"
+    }, resumeText);
+  }).filter((job): job is Job => Boolean(job));
+}
+
+export function normalizeRemoteOk(payload: unknown, resumeText = ""): Job[] {
+  if (!Array.isArray(payload)) return [];
+  return payload.filter((raw): raw is UnknownRecord => typeof raw === "object" && raw !== null && "position" in raw).map((job) => {
+    const tags = list(job.tags);
+    const salaryMin = str(job.salary_min);
+    const salaryMax = str(job.salary_max);
+    const salary = salaryMin || salaryMax ? `${str(job.salary_currency, "USD")} ${salaryMin || "?"}–${salaryMax || "?"}` : "";
+    return canonicalJob({
+      id: `remoteok-${str(job.id)}`,
+      company: str(job.company),
+      role: str(job.position),
+      location: str(job.location, "Remote / worldwide"),
+      type: employmentType(tags),
+      url: safeUrl(job.url),
+      tags,
+      posted: str(job.date),
+      description: str(job.description),
+      salary,
+      source: "Remote OK"
+    }, resumeText);
+  }).filter((job): job is Job => Boolean(job));
+}
+
+export function filterJobs(jobs: Job[], params: { q?: string; type?: string; location?: string; limit?: number }): Job[] {
+  const q = (params.q ?? "").trim().toLowerCase();
+  const location = (params.location ?? "").trim().toLowerCase();
+  return jobs.filter((job) => {
+    const searchable = `${job.role} ${job.company} ${job.location} ${job.skills.join(" ")} ${job.description ?? ""}`.toLowerCase();
+    const matchesQuery = !q || searchable.includes(q);
+    const matchesType = !params.type || params.type === "All" || job.type === params.type;
+    const matchesLocation = !location || location === "worldwide" || job.location.toLowerCase().includes(location) || /worldwide|anywhere|global/.test(job.location.toLowerCase());
+    return matchesQuery && matchesType && matchesLocation;
+  }).sort((a, b) => b.match - a.match || Date.parse(b.posted) - Date.parse(a.posted)).slice(0, params.limit ?? 100);
+}
