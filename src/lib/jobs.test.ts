@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { filterJobs, normalizeArbeitnow, normalizeAshby, normalizeJobicy, normalizeRemoteOk, scoreJob } from "./jobs";
 
 describe("job providers", () => {
+  it("filters unrelated and senior jobs from a fresher-oriented software feed", () => {
+    const jobs = [
+      { id:"1", company:"A", role:"Software Engineer Intern", location:"Remote", mode:"Remote" as const, type:"Internship" as const, match:90, source:"Jobicy" as const, url:"https://example.com/1", skills:["Python"], posted:"2026-12-10" },
+      { id:"2", company:"B", role:"Senior Staff Software Engineer", location:"Remote", mode:"Remote" as const, type:"Full-time" as const, match:99, source:"Jobicy" as const, url:"https://example.com/2", skills:["Python"], posted:"2026-12-10" },
+      { id:"3", company:"C", role:"Product Marketing Manager", location:"Remote", mode:"Remote" as const, type:"Full-time" as const, match:95, source:"Jobicy" as const, url:"https://example.com/3", skills:["Python"], posted:"2026-12-10" }
+    ];
+    expect(filterJobs(jobs).map((job) => job.id)).toEqual(["1"]);
+  });
+
   it("normalizes Jobicy records and attributes the source", () => {
     const jobs = normalizeJobicy({ jobs: [{
       id: 12, companyName: "Example", jobTitle: "Junior React Developer",
