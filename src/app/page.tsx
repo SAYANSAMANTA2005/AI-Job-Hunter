@@ -38,6 +38,10 @@ function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void>
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [alertEmail, setAlertEmail] = useState("");
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [mailReady, setMailReady] = useState(false);
+  const [savingAlerts, setSavingAlerts] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -110,6 +114,15 @@ export default function Home() {
     }
   }, []);
 
+  const loadNotifications = useCallback(async () => {
+    const response = await fetch("/api/notifications", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    setAlertEmail(data.settings?.email ?? "");
+    setAlertsEnabled(Boolean(data.settings?.enabled));
+    setMailReady(Boolean(data.mailProviderReady));
+  }, []);
+
   const loadResume = useCallback(async () => {
     const response = await fetch("/api/resume", { cache: "no-store" });
     if (response.ok) {
@@ -122,9 +135,9 @@ export default function Home() {
   useEffect(() => {
     if (!authenticated) return;
     queueMicrotask(() => {
-      void Promise.all([loadJobs(), loadApplications(), loadResume()]);
+      void Promise.all([loadJobs(), loadApplications(), loadResume(), loadNotifications()]);
     });
-  }, [authenticated, loadJobs, loadApplications, loadResume]);
+  }, [authenticated, loadJobs, loadApplications, loadResume, loadNotifications]);
 
   const filteredJobs = useMemo(() => jobs.filter((job) => {
     const matchesType = filter === "All" || job.type === filter;
@@ -194,6 +207,30 @@ export default function Home() {
       setError(reason instanceof Error ? reason.message : "Resume upload failed.");
     } finally { setResumeLoading(false); }
   }
+  async function saveNotifications(event: FormEvent) {
+    event.preventDefault();
+    setSavingAlerts(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: alertEmail, enabled: alertsEnabled })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save notification preferences.");
+      setMailReady(Boolean(data.mailProviderReady));
+      setMessage(alertsEnabled
+        ? data.mailProviderReady
+          ? "Daily job digest is enabled."
+          : "Preferences saved. Add a Resend key and verified sender to activate delivery."
+        : "Daily job digest disabled.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save notification preferences.");
+    } finally {
+      setSavingAlerts(false);
+    }
+  }
+
   async function removeResume() {
     const response = await fetch("/api/resume", { method: "DELETE" });
     if (!response.ok) { setError("Could not remove the stored resume."); return; }
@@ -271,7 +308,27 @@ export default function Home() {
         {active === "Job Discovery" && <>{jobPanel}<div className="source-footnotes"><p><b>Jobicy:</b> public remote jobs feed; listings are delayed and refreshed no more than once per hour.</p><p><b>Remote OK:</b> public remote jobs feed; credit and original links are displayed.</p><p><b>Arbeitnow:</b> mainly Europe-focused job feed; source and employer links are retained.</p></div></>}
         {active === "Resume Studio" && <div className="resume-workspace">{resumePanel}<section className="panel"><div className="panel-heading"><div><h2>Resume matching profile</h2><p>Skills extracted from your uploaded resume inform opportunity scoring.</p></div><Sparkles className="subtle-icon" size={18} /></div>{resume ? <><div className="resume-summary"><b>{resume.skills.length} recognizable skills found</b><p>{resume.extractedCharacters.toLocaleString()} characters extracted from {resume.fileName}. Scanned/image-only resumes need OCR and are not silently guessed.</p></div><div className="skill-tags resume-skills">{resume.skills.map((skill) => <span key={skill}>{skill}</span>)}</div></> : <p className="empty-state">Upload your master resume to activate personalized skill matching. The current opportunity score uses the candidate skills configured in this project.</p>}</section></div>}
         {active === "Applications" && applicationsPanel}
-        {["Company Research","Project Lab","Settings"].includes(active) && <section className="panel placeholder-panel"><span className="quick-icon violet"><Sparkles size={19} /></span><h2>{active} workspace</h2><p>This module is not connected yet. The live job feeds, private resume storage, and application tracker are already functional.</p>{active === "Settings" && <div className="settings-status"><div><b>Workspace security</b><span>Password-protected session with HTTP-only signed cookie.</span></div><div><b>Resume storage</b><span>Private Vercel Blob store in Mumbai region.</span></div><div><b>Notifications</b><span>Email delivery requires Gmail OAuth or SMTP credentials.</span></div></div>}</section>}
+        {["Company Research","Project Lab","Settings"].includes(active) && <section className="panel placeholder-panel"><span className="quick-icon violet"><Sparkles size={19} /></span><h2>{active} workspace</h2><p>This module is not connected yet. The live job feeds, private resume storage, and application tracker are already functional.</p>{active === "Settings" && <>
+          <form className="notification-settings" onSubmit={saveNotifications}>
+            <div className="panel-heading">
+              <div><h3>Daily job email</h3><p>Receive your strongest new matches once a day.</p></div>
+              <span className={mailReady ? "connection-state connected" : "connection-state"}>{mailReady ? "Mail provider ready" : "Mail provider needs setup"}</span>
+            </div>
+            <label className="settings-label" htmlFor="alert-email">Send the digest to</label>
+            <input className="settings-input" id="alert-email" type="email" autoComplete="email" placeholder="you@example.com" value={alertEmail} onChange={(event) => setAlertEmail(event.target.value)} required />
+            <label className="settings-toggle">
+              <input type="checkbox" checked={alertsEnabled} onChange={(event) => setAlertsEnabled(event.target.checked)} />
+              <span><b>Enable daily job digest</b><small>Only new roles with an estimated match score of 60% or above, excluding jobs already saved.</small></span>
+            </label>
+            <button className="primary-button" type="submit" disabled={savingAlerts}>{savingAlerts ? "Saving…" : "Save email preferences"}</button>
+            {!mailReady && <p className="settings-hint">Delivery activates when a Resend API key and verified sender address are configured in the deployment. Your recipient preference is saved privately.</p>}
+          </form>
+          <div className="settings-status">
+            <div><b>Workspace security</b><span>Password-protected session with HTTP-only signed cookie.</span></div>
+            <div><b>Resume storage</b><span>Private Vercel Blob store in Mumbai region.</span></div>
+            <div><b>Schedule</b><span>Daily at approximately 7:00 AM India time; actual dispatch can occur later within the scheduled hour.</span></div>
+          </div>
+        </>}</section>}
         <footer>CareerPilot AI <span>•</span> Private career workspace <span>•</span> Live feed sources linked at original listings</footer>
       </div>
     </section>

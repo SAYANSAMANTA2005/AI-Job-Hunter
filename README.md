@@ -9,6 +9,7 @@ A private, single-user career workspace built with Next.js App Router and TypeSc
 - Candidate profile-based matching, improved by text extracted from the uploaded master resume.
 - Private PDF/DOCX storage in Vercel Blob, text extraction, secure download and replacement.
 - Private application tracker with saved/applied/assessment/interview/rejected/offer/closed states.
+- Daily Vercel scheduled digest endpoint and private recipient preferences; Resend delivery activates after a verified sender and API key are configured.
 - GitHub Actions for lint, tests and production build.
 - Docker Compose for local PostgreSQL and Redis services.
 
@@ -23,7 +24,7 @@ npm install
 cp .env.example .env.local
 npm run dev
 ```
-Set `APP_ACCESS_PASSWORD`, `APP_SESSION_SECRET`, and `BLOB_READ_WRITE_TOKEN` in `.env.local`.
+Set `APP_ACCESS_PASSWORD`, `APP_SESSION_SECRET`, `BLOB_READ_WRITE_TOKEN`, and `CRON_SECRET` in `.env.local`. Email delivery additionally requires a Resend API key and verified `EMAIL_FROM` sender.
 
 ## Current limitations
 - This initial release is a single-user private workspace, not a multi-user SaaS.
