@@ -125,4 +125,16 @@ describe("job providers", () => {
   });
 
 
+  it("scores against verified baseline skills before a resume has been uploaded", () => {
+    const known = scoreJob({
+      role: "Backend Engineer Intern", location: "India",
+      skills: ["Python"], description: "Build Python services.", type: "Internship"
+    });
+    const learningTarget = scoreJob({
+      role: "Backend Engineer Intern", location: "India",
+      skills: ["Kafka"], description: "Build Kafka streaming clusters.", type: "Internship"
+    });
+    expect(known).toBeGreaterThan(learningTarget);
+  });
+
 });
