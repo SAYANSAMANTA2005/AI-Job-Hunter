@@ -54,7 +54,7 @@ export function buildPortfolioProject(input: {
   const resumeSet = new Set(input.resumeSkills.map((skill) => skill.toLowerCase()));
   const skillGaps = jobSkills.filter((skill) => !resumeSet.has(skill.toLowerCase()));
   const focusSkills = (skillGaps.length ? skillGaps : jobSkills).slice(0,3);
-  const selected = focusSkills.map((skill) => RECIPES.find((entry) => entry.match.test(skill)));
+  const selected = focusSkills.map((skill) => RECIPES.find((entry) => entry.match.test(skill.toLowerCase())));
   const recipes = selected.filter((value): value is NonNullable<typeof value> => Boolean(value)).map((entry) => entry.recipe);
   const stack = unique(["Git", "GitHub Actions", ...recipes.flatMap((recipe) => recipe.stack)]);
   const features = unique(recipes.map((recipe) => recipe.feature));
