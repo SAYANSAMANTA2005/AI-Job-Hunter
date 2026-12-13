@@ -198,6 +198,27 @@ export default function Home() {
     if (!response.ok) { setError("Could not update this application."); return; }
     await loadApplications();
   }
+  function exportApplicationsCsv() {
+    if (!applications.length) return;
+    const headers = ["Company","Role","Location","Type","Source","Match estimate","Status","Saved at","Applied at","Notes","Original posting"];
+    const values = applications.map((item) => [
+      item.job.company, item.job.role, item.job.location, item.job.type, item.job.source,
+      String(item.job.match), item.status, item.createdAt, item.appliedAt ?? "", item.notes, item.job.url
+    ]);
+    const csv = [headers, ...values].map((row) =>
+      row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
+    ).join("\\r\\n");
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "careerpilot-applications.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function removeApplication(id: string) {
     const response = await fetch(`/api/applications?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!response.ok) { setError("Could not remove this application."); return; }
@@ -366,7 +387,7 @@ export default function Home() {
   </section>;
 
   const applicationsPanel = <section className="panel applications-panel">
-    <div className="panel-heading"><div><h2>Application tracker</h2><p>Save a role and track each step through your job search.</p></div><span className="count-pill">{applications.length} tracked</span></div>
+    <div className="panel-heading"><div><h2>Application tracker</h2><p>Save a role and track each step through your job search.</p></div><div className="application-heading-actions"><span className="count-pill">{applications.length} tracked</span><button className="secondary-button export-button" onClick={exportApplicationsCsv} disabled={!applications.length}>Export CSV <ArrowUpRight size={12}/></button></div></div>
     {applications.length === 0 ? <div className="empty-tracker"><Bookmark size={22} /><b>No saved opportunities yet</b><p>Save jobs from Job Discovery to build your application pipeline.</p><button className="secondary-button" onClick={() => setActive("Job Discovery")}>Explore jobs <ArrowUpRight size={13} /></button></div> :
     <div className="application-list">{applications.map((application) => <article className="application-row" key={application.id}>
       <div className="company-avatar">{application.job.company.slice(0,1).toUpperCase()}</div>
