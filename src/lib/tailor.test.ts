@@ -7,6 +7,7 @@ describe("evidence-based resume tailoring", () => {
     skills: ["C++", "Python", "React", "PostgreSQL"],
     extractedText: [
       "Sayan Samanta",
+      "sayan.samanta@example.com",
       "Projects",
       "Built a local file search engine in C++ using SQLite and inverted indexing.",
       "Built Python backend services with PostgreSQL database integration.",
@@ -35,7 +36,7 @@ describe("evidence-based resume tailoring", () => {
     const result = buildTailoredDraft(job, resume);
     expect(result.markdown).toContain("Built Python backend services with PostgreSQL database integration.");
     expect(result.markdown).not.toContain("Expert in Docker");
-    expect(result.markdown).toContain("Sayan Samanta");
+    expect(result.markdown).toContain("sayan.samanta@example.com");
     expect(result.analysis.evidenceLines).toBeGreaterThan(0);
   });
 });
