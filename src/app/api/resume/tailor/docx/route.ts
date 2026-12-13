@@ -13,6 +13,20 @@ type JobInput = {
   url?: unknown; description?: unknown; skills?: unknown;
 };
 
+function inlineRuns(value: string): TextRun[] {
+  const runs: TextRun[] = [];
+  const pattern = /\\*\\*(.+?)\\*\\*/g;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(value)) !== null) {
+    if (match.index > cursor) runs.push(new TextRun({ text: value.slice(cursor, match.index) }));
+    runs.push(new TextRun({ text: match[1], bold: true }));
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < value.length) runs.push(new TextRun({ text: value.slice(cursor) }));
+  return runs.length ? runs : [new TextRun({ text: value })];
+}
+
 function paragraphsFromMarkdown(markdown: string): Paragraph[] {
   return markdown.split("\n").map((line) => {
     if (!line.trim()) return new Paragraph({ text: "", spacing: { after: 70 } });
@@ -47,7 +61,7 @@ function paragraphsFromMarkdown(markdown: string): Paragraph[] {
     }
     if (line.startsWith("- ")) {
       return new Paragraph({
-        text: line.slice(2),
+        children: inlineRuns(line.slice(2)),
         bullet: { level: 0 },
         indent: { left: 360, hanging: 240 },
         spacing: { after: 50 }
@@ -60,7 +74,7 @@ function paragraphsFromMarkdown(markdown: string): Paragraph[] {
       });
     }
     return new Paragraph({
-      text: line.replace(/\*\*/g, ""),
+      children: inlineRuns(line),
       spacing: { after: 65 },
       widowControl: true
     });
