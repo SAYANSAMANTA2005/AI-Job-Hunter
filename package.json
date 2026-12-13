@@ -16,11 +16,10 @@
     "lucide-react": "^0.468.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.1",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9.39.1",
+    "eslint": "^10.17.0",
     "eslint-config-next": "16.5.1",
     "typescript": "^5.9.3",
     "vitest": "^2.1.8"
