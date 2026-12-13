@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hasValidSession } from "@/lib/auth";
 import { filterJobs, normalizeArbeitnow, normalizeAshby, normalizeGreenhouse, normalizeJobicy, normalizeRemoteOk } from "@/lib/jobs";
 import { readPrivateJson } from "@/lib/private-store";
+import { recordActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -117,6 +118,13 @@ export async function GET(request: NextRequest) {
     { name: "Company careers (Greenhouse)", status: greenhouseResult.status === "fulfilled" ? "connected" : "unavailable", count: greenhouseResult.status === "fulfilled" ? greenhouseResult.value.jobs.length : 0, attribution: greenhouseResult.status === "fulfilled" ? `${greenhouseResult.value.successfulBoards}/${greenhouseResult.value.totalBoards} direct employer boards connected.` : "Greenhouse company boards unavailable." }
   ];
   const failed = sources.every((source) => source.status === "unavailable");
+  await recordActivity({
+    kind: "job_discovery_completed",
+    title: failed ? "Job discovery could not reach feeds" : "Job discovery refreshed",
+    description: `${unique.length} unique opportunities collected; ${filtered.length} returned for this search.`,
+    match: filtered.length ? Math.round(filtered.reduce((sum, job) => sum + job.match, 0) / filtered.length) : 0,
+    metadata: { totalFetched: unique.length, returned: filtered.length, connectedSources: sources.filter((source) => source.status === "connected").length }
+  }).catch(() => undefined);
   return NextResponse.json({
     jobs: filtered, total: filtered.length, totalFetched: unique.length,
     generatedAt: new Date().toISOString(), sources,

@@ -249,3 +249,46 @@ button:disabled{cursor:not-allowed;opacity:.55}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Activity & Automation Center */
+.activity-center{display:grid;gap:14px;min-width:0}
+.activity-stats{margin-bottom:0}
+.workflow-panel h2{display:flex;align-items:center;gap:7px}
+.workflow-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;max-width:760px}
+.workflow-controls .settings-label{grid-column:1/-1;margin:0}
+.workflow-controls .settings-input{max-width:none}
+.workflow-controls .primary-button{height:38px}
+.automation-readiness{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding:13px;border:1px solid #f2e5c9;border-radius:10px;background:#fffbf3;color:#8b672c}
+.automation-readiness>svg{flex:0 0 auto;margin-top:1px}
+.automation-readiness b{display:block;font-size:10px;color:#74541f}
+.automation-readiness p{margin:5px 0;color:#796d57;font-size:9px;line-height:1.6}
+.automation-readiness small{display:block;color:#9a896c;font-size:8px;line-height:1.6}
+.activity-timeline{display:grid}
+.activity-event{position:relative;display:flex;gap:11px;padding:14px 0;border-bottom:1px solid #eff2f6}
+.activity-event:last-child{border-bottom:0}
+.activity-marker{width:29px;height:29px;flex:0 0 auto;display:grid;place-items:center;border-radius:9px;background:#edf3ff;color:#3568e8}
+.activity-marker.success{background:#e9f8f1;color:#15966a}
+.activity-marker.warning{background:#fff4e8;color:#b7791f}
+.activity-event-body{flex:1;min-width:0;display:grid;gap:5px}
+.activity-event-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.activity-event-head b{font-size:10px;font-weight:750}
+.activity-event-head time{color:#98a2b3;font-size:8px;text-align:right;white-space:nowrap}
+.activity-event-body p{margin:0;color:#667085;font-size:9px;line-height:1.55;overflow-wrap:anywhere}
+.activity-event-body>small{color:#8b96a8;font-size:8px}
+.activity-event-body .link-button{justify-self:start;padding:2px 0}
+.activity-source-link{display:inline-flex;align-items:center;gap:4px;color:#3568e8;font-size:8px;text-decoration:none}
+.activity-source-link:hover{text-decoration:underline}
+.activity-legend{background:#f8faff;border-color:#e4ebfa}
+.activity-legend b{font-size:10px}
+.activity-legend p{margin:6px 0 0;color:#758198;font-size:9px;line-height:1.6}
+@media(max-width:600px){
+ .workflow-controls{grid-template-columns:1fr}
+ .workflow-controls .settings-label{grid-column:auto}
+ .workflow-controls .primary-button{width:100%}
+ .activity-event-head{flex-direction:column;gap:3px}
+ .activity-event-head time{text-align:left}
+ .automation-readiness{padding:11px}
+}
+
+.approval-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+.approval-actions .secondary-button{min-height:29px;padding:0 10px;font-size:9px}

@@ -13,7 +13,7 @@ describe("evidence-based resume tailoring", () => {
       "Built Python backend services with PostgreSQL database integration.",
       "Developed a React dashboard with REST API integration.",
       "Worked on a distributed key-value store in Java."
-    ].join("\\n")
+    ].join("\n")
   };
   const job = {
     role: "Backend Engineer Intern",

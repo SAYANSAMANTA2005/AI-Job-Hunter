@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
+import { recordActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
 
     const preferences = await readPrivateJson<Preferences | null>("workspace/notifications.json", null);
     if (!preferences?.enabled || !preferences.email) {
+      await recordActivity({ kind: "email_skipped", title: "Daily digest not sent", description: "Email notifications are disabled or no recipient is configured." }).catch(() => undefined);
       return NextResponse.json({
         collected: true, sent: false, reason: "notifications_disabled",
         jobs: jobs.length, collectedAt
@@ -66,6 +68,7 @@ export async function GET(request: NextRequest) {
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM;
     if (!apiKey || !from) {
+      await recordActivity({ kind: "email_skipped", title: "Daily digest not sent", description: "Email provider credentials or verified sender are not configured." }).catch(() => undefined);
       return NextResponse.json({
         collected: true, sent: false, reason: "mail_provider_not_configured",
         jobs: jobs.length, collectedAt
@@ -74,6 +77,7 @@ export async function GET(request: NextRequest) {
 
     const previous = await readPrivateJson<DigestLog | null>("workspace/digest-log.json", null);
     if (previous?.sentOn === date) {
+      await recordActivity({ kind: "email_skipped", title: "Daily digest already sent", description: "A digest has already been sent for the current India calendar day." }).catch(() => undefined);
       return NextResponse.json({ collected: true, sent: false, reason: "already_sent_today", sentOn: date, jobs: jobs.length });
     }
 
@@ -90,6 +94,7 @@ export async function GET(request: NextRequest) {
       .slice(0, 15);
 
     if (!matches.length) {
+      await recordActivity({ kind: "email_skipped", title: "No new matching jobs to email", description: "No new roles met the digest criteria today." }).catch(() => undefined);
       await writePrivateJson("workspace/digest-log.json", {
         sentOn: date, sentAt: collectedAt, jobs: 0
       } satisfies DigestLog);
@@ -124,8 +129,10 @@ export async function GET(request: NextRequest) {
       sentOn: date, sentAt: collectedAt, jobs: matches.length,
       ...(result.id ? { messageId: result.id } : {})
     } satisfies DigestLog);
+    await recordActivity({ kind: "email_sent", title: "Daily job digest sent", description: `Sent ${matches.length} new job matches to the configured recipient.`, provider: "Resend", externalReference: result.id, metadata: { jobs: matches.length } }).catch(() => undefined);
     return NextResponse.json({ collected: true, sent: true, jobs: matches.length, sentOn: date });
   } catch (error) {
+    await recordActivity({ kind: "email_failed", title: "Daily job digest failed", description: error instanceof Error ? error.message.slice(0, 450) : "Daily job collection failed." }).catch(() => undefined);
     return NextResponse.json({
       collected: false, sent: false,
       error: error instanceof Error ? error.message : "Daily job collection failed."

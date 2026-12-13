@@ -5,7 +5,7 @@ import {
   Activity, ArrowUpRight, Bell, Bookmark, BriefcaseBusiness, CheckCircle2,
   ChevronRight, CloudUpload, ExternalLink, FileText, Github, LayoutDashboard,
   LockKeyhole, LogOut, Mail, RefreshCw, Search, Settings, Sparkles, Target,
-  Trash2, TrendingUp, Zap
+  Trash2, TrendingUp, Zap, History, ShieldCheck, Clock3, FileClock
 } from "lucide-react";
 import type { Job } from "@/lib/jobs";
 import type { PortfolioProject } from "@/lib/project-lab";
@@ -19,12 +19,14 @@ type ResumeInfo = {
   pageCount: number | null; skills: string[]; extractedCharacters: number;
 };
 type SourceInfo = { name: string; status: "connected" | "unavailable"; count: number; attribution: string };
+type ActivityEvent = { id: string; kind: string; occurredAt: string; title: string; description: string; jobId?: string; role?: string; company?: string; jobUrl?: string; match?: number; resumeVersionId?: string; resumeFileName?: string; status?: string; provider?: string };
 
 const NAVIGATION = [
   { label: "Overview", icon: LayoutDashboard },
   { label: "Job Discovery", icon: BriefcaseBusiness },
   { label: "Resume Studio", icon: FileText },
   { label: "Applications", icon: CheckCircle2 },
+  { label: "Activity Center", icon: History },
   { label: "Company Research", icon: Target },
   { label: "Project Lab", icon: Github },
   { label: "Settings", icon: Settings }
@@ -70,6 +72,11 @@ export default function Home() {
   const [active, setActive] = useState("Overview");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>([]);
+  const [workflowMode, setWorkflowMode] = useState<"automatic" | "approval" | "manual">("automatic");
+  const [workflowCanSubmit, setWorkflowCanSubmit] = useState(false);
+  const [workflowMessage, setWorkflowMessage] = useState("Checking supported employer integrations…");
+  const [savingWorkflow, setSavingWorkflow] = useState(false);
   const [resume, setResume] = useState<ResumeInfo | null>(null);
   const [sources, setSources] = useState<SourceInfo[]>([]);
   const [query, setQuery] = useState("");
@@ -112,6 +119,20 @@ export default function Home() {
     } finally { setJobLoading(false); }
   }, []);
 
+  const loadActivity = useCallback(async () => {
+    const response = await fetch("/api/activity?limit=250", { cache: "no-store" });
+    if (response.ok) { const data = await response.json(); setActivityEvents(data.events ?? []); }
+  }, []);
+
+  const loadWorkflow = useCallback(async () => {
+    const response = await fetch("/api/application-workflow", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    setWorkflowMode(data.settings?.mode ?? "automatic");
+    setWorkflowCanSubmit(Boolean(data.automation?.canSubmitAutomatically));
+    setWorkflowMessage(data.automation?.message ?? "Automatic submission readiness is unavailable.");
+  }, []);
+
   const loadApplications = useCallback(async () => {
     const response = await fetch("/api/applications", { cache: "no-store" });
     if (response.ok) {
@@ -148,9 +169,9 @@ export default function Home() {
   useEffect(() => {
     if (!authenticated) return;
     queueMicrotask(() => {
-      void Promise.all([loadJobs(), loadApplications(), loadResume(), loadNotifications(), loadProjects()]);
+      void Promise.all([loadJobs(), loadApplications(), loadResume(), loadNotifications(), loadProjects(), loadActivity(), loadWorkflow()]);
     });
-  }, [authenticated, loadJobs, loadApplications, loadResume, loadNotifications, loadProjects]);
+  }, [authenticated, loadJobs, loadApplications, loadResume, loadNotifications, loadProjects, loadActivity, loadWorkflow]);
 
   const filteredJobs = useMemo(() => jobs.filter((job) => {
     const matchesType = filter === "All" || job.type === filter;
@@ -167,6 +188,41 @@ export default function Home() {
   const savedUrls = useMemo(() => new Set(applications.map((application) => application.job.url)), [applications]);
   const highMatches = jobs.filter((job) => job.match >= 70).length;
   const appliedCount = applications.filter((item) => item.status !== "Saved" && item.status !== "Closed").length;
+  const confirmedSubmissions = activityEvents.filter((event) => event.kind === "application_submission_confirmed").length;
+  const tailoredVersions = activityEvents.filter((event) => event.kind === "resume_tailored").length;
+  const sentDigests = activityEvents.filter((event) => event.kind === "email_sent").length;
+  const pendingApprovals = activityEvents.filter((event) => event.kind === "approval_requested" && !activityEvents.some((later) => later.jobId && later.jobId === event.jobId && (later.kind === "approval_granted" || later.kind === "approval_denied") && later.occurredAt > event.occurredAt)).length;
+
+  async function trackActivity(event: Record<string, unknown>) {
+    try {
+      await fetch("/api/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
+      await loadActivity();
+    } catch { /* behaviour telemetry must never block the primary action */ }
+  }
+
+  async function saveWorkflowMode() {
+    setSavingWorkflow(true);
+    try {
+      const response = await fetch("/api/application-workflow", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: workflowMode }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save workflow mode.");
+      setWorkflowMessage(data.automation?.message ?? "Workflow settings saved.");
+      setMessage("Application workflow preferences saved.");
+      await loadActivity();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save workflow mode."); }
+    finally { setSavingWorkflow(false); }
+  }
+
+  async function downloadResumeVersion(id: string) {
+    const response = await fetch(`/api/resume/versions?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Could not retrieve this resume version."); return; }
+    const blob = new Blob([data.version.markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = data.version.fileName;
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    await trackActivity({ kind: "resume_downloaded", title: "Saved resume version downloaded", description: `Downloaded tailored resume for ${data.version.role} at ${data.version.company}.`, role: data.version.role, company: data.version.company, jobUrl: data.version.jobUrl });
+  }
 
   async function login(password: string) {
     const response = await fetch("/api/auth/login", {
@@ -189,6 +245,7 @@ export default function Home() {
     const data = await response.json();
     if (!response.ok) { setError(data.error || "Could not save job."); return; }
     await loadApplications();
+    await loadActivity();
     setMessage(data.alreadySaved ? "This opportunity is already in your tracker." : "Opportunity saved to your application tracker.");
   }
   async function updateApplication(id: string, status: string, notes?: string) {
@@ -196,7 +253,7 @@ export default function Home() {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status, notes })
     });
     if (!response.ok) { setError("Could not update this application."); return; }
-    await loadApplications();
+    await Promise.all([loadApplications(), loadActivity()]);
   }
   function exportApplicationsCsv() {
     if (!applications.length) return;
@@ -235,7 +292,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Resume upload failed.");
       setResume(data.resume);
-      await loadJobs();
+      await Promise.all([loadJobs(), loadActivity()]);
       setMessage("Your resume has been stored privately and its text extracted for job matching.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Resume upload failed.");
@@ -266,6 +323,7 @@ export default function Home() {
       link.click();
       link.remove();
       URL.revokeObjectURL(objectUrl);
+      await trackActivity({ kind: "resume_downloaded", title: "Tailored resume DOCX downloaded", description: `Downloaded Word resume for ${tailoredJob.role} at ${tailoredJob.company}.`, role: tailoredJob.role, company: tailoredJob.company, jobUrl: tailoredJob.url });
       setMessage("Editable Word resume downloaded. Review all details before applying.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Word export failed.");
@@ -285,6 +343,7 @@ export default function Home() {
       if (!response.ok) throw new Error(data.error || "Could not tailor your resume.");
       setTailorResult(data);
       setTailoredJob(job);
+      await loadActivity();
       setActive("Resume Studio");
       setMessage(`Prepared an evidence-based draft for ${job.role} at ${job.company}. Review it before using.`);
     } catch (reason) {
@@ -350,7 +409,7 @@ export default function Home() {
   async function removeResume() {
     const response = await fetch("/api/resume", { method: "DELETE" });
     if (!response.ok) { setError("Could not remove the stored resume."); return; }
-    setResume(null); setMessage("Master resume removed from private storage.");
+    setResume(null); await loadActivity(); setMessage("Master resume removed from private storage.");
   }
 
   if (authLoading) return <main className="loading-screen"><div className="brand-mark"><Sparkles size={19} /></div><span>Opening your private workspace…</span></main>;
@@ -374,7 +433,7 @@ export default function Home() {
         <div className="job-attribution"><SourceBadge source={job.source} /> <span>{job.posted}</span>{job.salary && <span>{job.salary}</span>}</div>
         {job.description && <details className="job-description"><summary>Job description</summary><p>{job.description}</p></details>}
       </div>
-      <div className="job-actions"><button className="tailor-button" onClick={() => void tailorForJob(job)} disabled={tailoringJobId === job.id} title="Create a draft using only documented resume evidence"><FileText size={13} /> {tailoringJobId === job.id ? "Drafting…" : "Tailor"}</button><button className={savedUrls.has(job.url) ? "save-button saved" : "save-button"} onClick={() => void saveJob(job)} title={savedUrls.has(job.url) ? "Already tracked" : "Save to application tracker"} aria-label="Save job"><Bookmark size={15} fill={savedUrls.has(job.url) ? "currentColor" : "none"} /></button><a className="job-open" href={job.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${job.role} at ${job.company}`}><ExternalLink size={16} /></a></div>
+      <div className="job-actions"><button className="tailor-button" onClick={() => void tailorForJob(job)} disabled={tailoringJobId === job.id} title="Create a draft using only documented resume evidence"><FileText size={13} /> {tailoringJobId === job.id ? "Drafting…" : "Tailor"}</button><button className={savedUrls.has(job.url) ? "save-button saved" : "save-button"} onClick={() => void saveJob(job)} title={savedUrls.has(job.url) ? "Already tracked" : "Save to application tracker"} aria-label="Save job"><Bookmark size={15} fill={savedUrls.has(job.url) ? "currentColor" : "none"} /></button><a className="job-open" href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => void trackActivity({ kind: "job_opened", title: "Original job listing opened", description: `Opened ${job.role} at ${job.company}.`, role: job.role, company: job.company, jobUrl: job.url, match: job.match })} aria-label={`Open ${job.role} at ${job.company}`}><ExternalLink size={16} /></a></div>
     </article>)}{filteredJobs.length === 0 && !jobLoading && <p className="empty-state">No roles match these filters. Try a broader search or refresh the feeds.</p>}</div>
     <p className="sample-disclaimer">Listings stay attributed to their original sources. Apply on the employer/job-board website; no application is submitted automatically.</p>
   </section>;
@@ -433,6 +492,24 @@ export default function Home() {
         </section>}
       </div>}
         {active === "Applications" && applicationsPanel}
+        {active === "Activity Center" && <section className="activity-center">
+          <div className="activity-stats stats-grid">
+            <Stat icon={<CheckCircle2 />} label="Verified submissions" value={String(confirmedSubmissions)} note="Only employer/provider confirmations count" />
+            <Stat icon={<FileClock />} label="Tailored resume versions" value={String(tailoredVersions)} note="Saved privately with version history" />
+            <Stat icon={<Mail />} label="Digests delivered" value={String(sentDigests)} note="Confirmed by the email provider" />
+            <Stat icon={<Clock3 />} label="Pending approvals" value={String(pendingApprovals)} note="Waiting for your review" />
+          </div>
+          <section className="panel workflow-panel">
+            <div className="panel-heading"><div><h2><Zap size={15} /> Application automation</h2><p>Choose how CareerPilot handles opportunities after they enter your tracker.</p></div><span className={workflowCanSubmit ? "connection-state connected" : "connection-state"}>{workflowCanSubmit ? "Submission adapters ready" : "Adapters not connected"}</span></div>
+            <div className="workflow-controls"><label className="settings-label" htmlFor="workflow-mode">Workflow mode</label><select id="workflow-mode" className="settings-input" value={workflowMode} onChange={(event) => setWorkflowMode(event.target.value as "automatic" | "approval" | "manual")}><option value="automatic">Automatic — submit when a verified adapter is available</option><option value="approval">Approval required before submission</option><option value="manual">Manual application tracking</option></select><button className="primary-button" onClick={() => void saveWorkflowMode()} disabled={savingWorkflow}>{savingWorkflow ? "Saving…" : "Save workflow mode"}</button></div>
+            <div className="automation-readiness"><ShieldCheck size={17} /><div><b>{workflowMode === "automatic" ? "Automatic mode selected" : workflowMode === "approval" ? "Approval mode selected" : "Manual mode selected"}</b><p>{workflowMessage}</p><small>Current integration status: no verified employer application-submit adapters are configured. CareerPilot will not submit through arbitrary forms, bypass CAPTCHA/MFA, or invent a success confirmation.</small></div></div>
+          </section>
+          <section className="panel"><div className="panel-heading"><div><h2>Activity timeline</h2><p>Persistent audit history for discoveries, candidate actions, resume versions, email and application workflow.</p></div><button className="link-button" onClick={() => void Promise.all([loadActivity(), loadWorkflow()])}><RefreshCw size={13}/> Refresh</button></div>
+            {activityEvents.length === 0 ? <div className="empty-tracker"><History size={23}/><b>No activity recorded yet</b><p>Refresh jobs, save an opportunity, upload a resume or tailor a role to start building your audit trail.</p></div> : <div className="activity-timeline">{activityEvents.map((event) => <article className="activity-event" key={event.id}><span className={event.kind.includes("failed") || event.kind.includes("blocked") ? "activity-marker warning" : event.kind.includes("confirmed") || event.kind === "email_sent" ? "activity-marker success" : "activity-marker"}><Activity size={14}/></span><div className="activity-event-body"><div className="activity-event-head"><b>{event.title}</b><time>{new Date(event.occurredAt).toLocaleString()}</time></div><p>{event.description}</p>{(event.role || event.company) && <small>{event.role}{event.company ? ` · ${event.company}` : ""}{event.match !== undefined ? ` · ${event.match}% estimated match` : ""}</small>}{event.resumeVersionId && <button className="link-button" onClick={() => void downloadResumeVersion(event.resumeVersionId!)}><FileText size={13}/> Download saved resume version</button>}{event.jobUrl && <a className="activity-source-link" href={event.jobUrl} target="_blank" rel="noopener noreferrer">Original listing <ExternalLink size={11}/></a>}{event.status && <span className="source-badge">{event.status}</span>}{event.kind === "approval_requested" && <div className="approval-actions"><button className="secondary-button" onClick={() => void trackActivity({ kind: "approval_granted", title: "Application approved for submission", description: `Approved ${event.role ?? "this role"} at ${event.company ?? "the employer"} for a supported submission adapter.`, jobId: event.jobId, role: event.role, company: event.company, jobUrl: event.jobUrl })}>Approve</button><button className="secondary-button" onClick={() => void trackActivity({ kind: "approval_denied", title: "Application approval declined", description: `Declined the application for ${event.role ?? "this role"}.`, jobId: event.jobId, role: event.role, company: event.company, jobUrl: event.jobUrl })}>Decline</button></div>}</div></article>)}</div>}
+          </section>
+          <section className="panel activity-legend"><b>What counts as submitted?</b><p>A job marked Applied manually is not treated as a verified submission. The verified-submissions counter only increases when a connected employer/provider adapter returns an application confirmation. No adapter is currently configured, so that counter remains zero until a real integration is available.</p></section>
+        </section>}
+
         {active === "Project Lab" && <section className="project-lab">
           <div className="panel project-intro"><div className="eyebrow"><Sparkles size={13} /> PORTFOLIO BUILDER</div><h2>Build proof for your skill gaps.</h2><p>Turn job requirements missing from your master resume into a practical project plan. Every plan includes milestones and acceptance tests; it is not counted as completed experience.</p><button className="secondary-button" onClick={() => setActive("Job Discovery")}>Find a role to analyse <ArrowUpRight size={13} /></button></div>
           {projects.length === 0 ? <section className="panel empty-projects"><Target size={24}/><b>No project plans saved yet</b><p>Tailor a job in Job Discovery, then create a skill-gap project plan from the analysis.</p></section> :

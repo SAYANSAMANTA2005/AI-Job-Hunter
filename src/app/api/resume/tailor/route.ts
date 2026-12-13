@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { hasValidSession } from "@/lib/auth";
-import { readPrivateJson } from "@/lib/private-store";
+import { readPrivateJson, writePrivateJson } from "@/lib/private-store";
+import { recordActivity } from "@/lib/activity";
 import { buildTailoredDraft } from "@/lib/tailor";
 
 export const runtime = "nodejs";
@@ -44,11 +46,20 @@ export async function POST(request: NextRequest) {
       description,
       requiredSkills
     }, resume);
+    const versionId = randomUUID();
+    const generatedAt = new Date().toISOString();
+    await writePrivateJson(`workspace/tailored-resumes/${versionId}.json`, {
+      id: versionId, generatedAt, sourceResume: resume.fileName, role, company,
+      jobUrl: url, fileName: result.fileName, markdown: result.markdown,
+      analysis: result.analysis
+    });
+    await recordActivity({ kind: "resume_tailored", title: "Role-specific resume version created", description: `Created ${result.fileName} for ${role} at ${company} using ${resume.fileName}.`, role, company, jobUrl: url, resumeVersionId: versionId, resumeFileName: result.fileName, metadata: { matchedSkills: result.analysis.matchedSkills.length, missingSkills: result.analysis.missingSkills.length, estimatedCoverage: result.analysis.estimatedCoverage ?? 0 } }).catch(() => undefined);
     return NextResponse.json({
       success: true,
       ...result,
+      resumeVersionId: versionId,
       sourceResume: resume.fileName,
-      generatedAt: new Date().toISOString(),
+      generatedAt,
       method: "evidence-based deterministic tailoring"
     });
   } catch (error) {
