@@ -16,7 +16,8 @@
     "lucide-react": "^0.468.0",
     "@vercel/blob": "^2.3.0",
     "mammoth": "^1.13.1",
-    "pdfjs-dist": "^4.10.38"
+    "pdfjs-dist": "^4.10.38",
+    "docx": "^9.16.2"
   },
   "devDependencies": {
     "@types/node": "^22",

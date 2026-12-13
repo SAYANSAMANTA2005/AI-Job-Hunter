@@ -220,6 +220,37 @@ export default function Home() {
       setError(reason instanceof Error ? reason.message : "Resume upload failed.");
     } finally { setResumeLoading(false); }
   }
+  async function downloadTailoredDocx() {
+    if (!tailoredJob) {
+      setError("Choose a job and prepare its tailored draft first.");
+      return;
+    }
+    setError("");
+    try {
+      const response = await fetch("/api/resume/tailor/docx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job: tailoredJob })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Word export failed.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `${tailoredJob.role.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-resume-draft.docx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      setMessage("Editable Word resume downloaded. Review all details before applying.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Word export failed.");
+    }
+  }
+
   async function tailorForJob(job: Job) {
     setTailoringJobId(job.id);
     setError(""); setMessage(""); setTailorResult(null);
@@ -377,7 +408,7 @@ export default function Home() {
           <div className="tailor-analysis"><div><b>Matched skills</b><div className="skill-tags">{tailorResult.analysis.matchedSkills.map((skill) => <span key={skill}>{skill}</span>)}{tailorResult.analysis.matchedSkills.length === 0 && <small>None detected</small>}</div></div><div><b>Skills not found in your resume</b><div className="skill-tags">{tailorResult.analysis.missingSkills.map((skill) => <span className="gap-tag" key={skill}>{skill}</span>)}{tailorResult.analysis.missingSkills.length === 0 && <small>None detected from job tags</small>}</div></div></div>
           <p className="privacy-note">{tailorResult.analysis.caveat}</p>
           <pre className="draft-preview">{tailorResult.markdown}</pre>
-          <div className="draft-actions"><a className="primary-button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(tailorResult.markdown)}`} download={tailorResult.fileName}>Download tailored draft <ArrowUpRight size={14} /></a><button className="secondary-button" onClick={() => void createProjectPlan()} disabled={projectGenerating}>{projectGenerating ? "Generating…" : "Create skill-gap project plan"} <ArrowUpRight size={13} /></button><button className="secondary-button" onClick={() => setTailorResult(null)}>Close draft</button></div>
+          <div className="draft-actions"><a className="primary-button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(tailorResult.markdown)}`} download={tailorResult.fileName}>Download tailored draft <ArrowUpRight size={14} /></a><button className="secondary-button" onClick={() => void downloadTailoredDocx()}>Download editable DOCX <FileText size={13} /></button><button className="secondary-button" onClick={() => void createProjectPlan()} disabled={projectGenerating}>{projectGenerating ? "Generating…" : "Create skill-gap project plan"} <ArrowUpRight size={13} /></button><button className="secondary-button" onClick={() => setTailorResult(null)}>Close draft</button></div>
         </section>}
       </div>}
         {active === "Applications" && applicationsPanel}
