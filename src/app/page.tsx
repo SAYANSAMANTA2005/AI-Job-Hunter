@@ -132,7 +132,7 @@ export default function Home() {
     const location = job.location.toLowerCase();
     const matchesLocation = locationFilter === "All" ||
       (locationFilter === "India" && /india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|noida|chennai|kolkata/.test(location)) ||
-      (locationFilter === "Europe" && /europe|germany|uk|united kingdom|france|netherlands|berlin|remote/.test(location)) ||
+      (locationFilter === "Europe" && /europe|germany|uk|united kingdom|france|netherlands|berlin/.test(location)) ||
       (locationFilter === "USA" && /united states|usa|us |new york|california|san francisco|seattle|austin/.test(location));
     const haystack = `${job.role} ${job.company} ${job.location} ${job.skills.join(" ")}`.toLowerCase();
     return matchesType && matchesMode && matchesLocation && haystack.includes(query.toLowerCase());
