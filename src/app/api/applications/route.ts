@@ -52,6 +52,9 @@ export async function POST(request: NextRequest) {
     await writePrivateJson(STORE_PATH, items);
     await recordActivity({ kind: "job_saved", title: "Opportunity saved", description: `${job.role} at ${job.company} was added to your tracker.`, jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match }).catch(() => undefined);
     const workflow = await readPrivateJson<{ mode?: string }>("workspace/application-workflow.json", { mode: "automatic" });
+    if (workflow.mode === "approval") {
+      await recordActivity({ kind: "approval_requested", title: "Application approval requested", description: `Review ${job.role} at ${job.company} before any application is submitted.`, jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match }).catch(() => undefined);
+    }
     if (workflow.mode === "automatic") {
       await recordActivity({ kind: "application_queued", title: "Automatic application queued", description: "CareerPilot checked this listing for a supported submission integration.", jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, match: job.match }).catch(() => undefined);
       await recordActivity({ kind: "application_submission_blocked", title: "Automatic submission unavailable", description: "No verified submission adapter is configured for this employer portal. The listing remains in your tracker; no application was submitted.", jobId: job.id, role: job.role, company: job.company, jobUrl: job.url, status: "unsupported_portal" }).catch(() => undefined);
