@@ -39,7 +39,7 @@ const ROLE_TERMS = [
   "robotics engineer"
 ];
 const EARLY_TERMS = ["intern", "internship", "graduate", "new grad", "entry level", "entry-level", "junior", "associate", "trainee"];
-const SENIOR_TERMS = ["staff engineer", "principal", "director", "head of", "vice president", "vp ", "10+ years", "8+ years", "7+ years", "senior manager"];
+const SENIOR_TERMS = ["senior ", "staff ", "principal", "director", "head of", "vice president", "vp ", "10+ years", "8+ years", "7+ years"];
 
 function str(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value.trim() : value == null ? fallback : String(value).trim();
@@ -297,7 +297,7 @@ export function filterJobs(jobs: Job[], params: { q?: string; type?: string; loc
     const title = job.role.toLowerCase();
     const matchesRole = ROLE_TERMS.some((term) => title.includes(term));
     const seniorTitle = SENIOR_TERMS.some((term) => title.includes(term));
-    const requiresExperience = /\\b(?:2|3|4|5|6|7|8|9|10)\\+?\\s+years?\\s+(?:of\\s+)?(?:professional\\s+)?experience\\b/i.test(job.description ?? "");
+    const requiresExperience = /(?:^|\D)(?:2|3|4|5|6|7|8|9|10)\+?\s+years?\s+(?:of\s+)?(?:professional\s+)?experience/i.test(job.description ?? "");
     const seniorLevel = seniorTitle || requiresExperience;
     const matchesQuery = !q || searchable.includes(q);
     const matchesType = !params.type || params.type === "All" || job.type === params.type;
