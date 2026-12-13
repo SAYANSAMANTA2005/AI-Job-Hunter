@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { del, get, put } from "@vercel/blob";
+import { del, put } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 import { hasValidSession } from "@/lib/auth";
 import { extractResume } from "@/lib/resume-parser";
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     };
     await writePrivateJson(PROFILE_PATH, profile);
     if (previous?.pathname && previous.pathname !== pathname) {
-      try { await del(previous.pathname, { access: "private" }); } catch { /* old copy is harmless; metadata points to the new resume */ }
+      try { await del(previous.pathname); } catch { /* old copy is harmless; metadata points to the new resume */ }
     }
     return NextResponse.json({
       success: true,
@@ -78,7 +78,7 @@ export async function DELETE(request: NextRequest) {
   if (!hasValidSession(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const profile = await readPrivateJson<ResumeProfile | null>(PROFILE_PATH, null);
-    if (profile?.pathname) await del(profile.pathname, { access: "private" });
+    if (profile?.pathname) await del(profile.pathname);
     await writePrivateJson(PROFILE_PATH, null);
     return NextResponse.json({ success: true });
   } catch {

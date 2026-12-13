@@ -116,12 +116,12 @@ export default function Home() {
     }
   }, []);
 
-  useEffect(() => { void checkSession(); }, [checkSession]);
+  useEffect(() => { queueMicrotask(() => { void checkSession(); }); }, [checkSession]);
   useEffect(() => {
     if (!authenticated) return;
-    void loadJobs();
-    void loadApplications();
-    void loadResume();
+    queueMicrotask(() => {
+      void Promise.all([loadJobs(), loadApplications(), loadResume()]);
+    });
   }, [authenticated, loadJobs, loadApplications, loadResume]);
 
   const filteredJobs = useMemo(() => jobs.filter((job) => {

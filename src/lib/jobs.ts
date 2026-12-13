@@ -73,10 +73,11 @@ function extractSkills(text: string, tags: string[]): string[] {
 }
 export function scoreJob(job: Pick<Job, "role" | "location" | "skills" | "description" | "type">, resumeText = ""): number {
   const title = job.role.toLowerCase();
-  const content = `${job.role} ${job.description ?? ""} ${job.skills.join(" ")} ${resumeText}`.toLowerCase();
+  const jobContent = `${job.role} ${job.description ?? ""} ${job.skills.join(" ")}`.toLowerCase();
+  const profileContent = resumeText.trim() ? resumeText.toLowerCase() : PROFILE_SKILLS.join(" ").toLowerCase();
   const matchedSkills = PROFILE_SKILLS.filter((skill) => {
     const needle = skill.toLowerCase();
-    return content.includes(needle) && (resumeText.toLowerCase().includes(needle) || job.skills.some((tag) => tag.toLowerCase() === needle) || title.includes(needle));
+    return jobContent.includes(needle) && profileContent.includes(needle);
   });
   const roleHits = ROLE_TERMS.filter((term) => title.includes(term)).length;
   const early = EARLY_TERMS.some((term) => title.includes(term));
@@ -133,7 +134,7 @@ export function normalizeJobicy(payload: unknown, resumeText = ""): Job[] {
       url: safeUrl(job.url),
       tags: [...list(job.jobIndustry), ...types, str(job.jobLevel)],
       posted: str(job.pubDate),
-      description: str(job.jobExcerpt || job.jobDescription),
+      description: str(job.jobDescription || job.jobExcerpt),
       salary,
       source: "Jobicy"
     }, resumeText);
