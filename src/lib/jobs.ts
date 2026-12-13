@@ -31,7 +31,12 @@ const ROLE_TERMS = [
   "web engineer", "platform engineer", "developer tools", "devops",
   "cloud engineer", "site reliability", "sre", "systems engineer",
   "infrastructure", "machine learning engineer", "ai engineer",
-  "data engineer", "qa automation", "test automation", "mobile developer"
+  "data engineer", "data scientist", "research scientist", "research engineer",
+  "security engineer", "application security", "product engineer", "qa engineer",
+  "qa automation", "test engineer", "test automation", "mobile developer",
+  "android developer", "ios developer", "embedded engineer", "firmware engineer",
+  "compiler engineer", "database engineer", "build engineer", "release engineer",
+  "robotics engineer"
 ];
 const EARLY_TERMS = ["intern", "internship", "graduate", "new grad", "entry level", "entry-level", "junior", "associate", "trainee"];
 const SENIOR_TERMS = ["staff engineer", "principal", "director", "head of", "vice president", "vp ", "10+ years", "8+ years", "7+ years", "senior manager"];
@@ -248,10 +253,13 @@ export function filterJobs(jobs: Job[], params: { q?: string; type?: string; loc
   const location = (params.location ?? "").trim().toLowerCase();
   return jobs.filter((job) => {
     const searchable = `${job.role} ${job.company} ${job.location} ${job.skills.join(" ")} ${job.description ?? ""}`.toLowerCase();
+    const title = job.role.toLowerCase();
+    const matchesRole = ROLE_TERMS.some((term) => title.includes(term));
+    const seniorLevel = SENIOR_TERMS.some((term) => title.includes(term));
     const matchesQuery = !q || searchable.includes(q);
     const matchesType = !params.type || params.type === "All" || job.type === params.type;
     const matchesLocation = !location || location === "worldwide" || job.location.toLowerCase().includes(location) || /worldwide|anywhere|global/.test(job.location.toLowerCase());
     const matchesMode = !params.mode || params.mode === "All" || job.mode === params.mode;
-    return matchesQuery && matchesType && matchesLocation && matchesMode;
+    return matchesRole && !seniorLevel && matchesQuery && matchesType && matchesLocation && matchesMode;
   }).sort((a, b) => b.match - a.match || Date.parse(b.posted) - Date.parse(a.posted)).slice(0, params.limit ?? 100);
 }
