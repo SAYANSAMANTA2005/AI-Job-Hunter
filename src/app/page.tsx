@@ -83,6 +83,8 @@ export default function Home() {
   const [alertsEnabled, setAlertsEnabled] = useState(false);
   const [mailReady, setMailReady] = useState(false);
   const [savingAlerts, setSavingAlerts] = useState(false);
+  const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
+  const [tailorResult, setTailorResult] = useState<{ markdown: string; fileName: string; sourceResume: string; analysis: { matchedSkills: string[]; missingSkills: string[]; estimatedCoverage: number | null; caveat: string } } | null>(null);
 
   const checkSession = useCallback(async () => {
     const response = await fetch("/api/auth/me", { cache: "no-store" });
@@ -207,6 +209,27 @@ export default function Home() {
       setError(reason instanceof Error ? reason.message : "Resume upload failed.");
     } finally { setResumeLoading(false); }
   }
+  async function tailorForJob(job: Job) {
+    setTailoringJobId(job.id);
+    setError(""); setMessage(""); setTailorResult(null);
+    try {
+      const response = await fetch("/api/resume/tailor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not tailor your resume.");
+      setTailorResult(data);
+      setActive("Resume Studio");
+      setMessage(`Prepared an evidence-based draft for ${job.role} at ${job.company}. Review it before using.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not tailor your resume.");
+    } finally {
+      setTailoringJobId(null);
+    }
+  }
+
   async function saveNotifications(event: FormEvent) {
     event.preventDefault();
     setSavingAlerts(true); setError(""); setMessage("");
@@ -257,7 +280,7 @@ export default function Home() {
         <div className="skill-tags">{job.skills.map((skill) => <span key={skill}>{skill}</span>)}</div>
         <div className="job-attribution"><SourceBadge source={job.source} /> <span>{job.posted}</span>{job.salary && <span>{job.salary}</span>}</div>
       </div>
-      <div className="job-actions"><button className={savedUrls.has(job.url) ? "save-button saved" : "save-button"} onClick={() => void saveJob(job)} title={savedUrls.has(job.url) ? "Already tracked" : "Save to application tracker"} aria-label="Save job"><Bookmark size={15} fill={savedUrls.has(job.url) ? "currentColor" : "none"} /></button><a className="job-open" href={job.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${job.role} at ${job.company}`}><ExternalLink size={16} /></a></div>
+      <div className="job-actions"><button className="tailor-button" onClick={() => void tailorForJob(job)} disabled={tailoringJobId === job.id} title="Create a draft using only documented resume evidence"><FileText size={13} /> {tailoringJobId === job.id ? "Drafting…" : "Tailor"}</button><button className={savedUrls.has(job.url) ? "save-button saved" : "save-button"} onClick={() => void saveJob(job)} title={savedUrls.has(job.url) ? "Already tracked" : "Save to application tracker"} aria-label="Save job"><Bookmark size={15} fill={savedUrls.has(job.url) ? "currentColor" : "none"} /></button><a className="job-open" href={job.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${job.role} at ${job.company}`}><ExternalLink size={16} /></a></div>
     </article>)}{filteredJobs.length === 0 && !jobLoading && <p className="empty-state">No roles match these filters. Try a broader search or refresh the feeds.</p>}</div>
     <p className="sample-disclaimer">Listings stay attributed to their original sources. Apply on the employer/job-board website; no application is submitted automatically.</p>
   </section>;
@@ -306,7 +329,15 @@ export default function Home() {
         </>}
 
         {active === "Job Discovery" && <>{jobPanel}<div className="source-footnotes"><p><b>Jobicy:</b> public remote jobs feed; listings are delayed and refreshed no more than once per hour.</p><p><b>Remote OK:</b> public remote jobs feed; credit and original links are displayed.</p><p><b>Arbeitnow:</b> mainly Europe-focused job feed; source and employer links are retained.</p></div></>}
-        {active === "Resume Studio" && <div className="resume-workspace">{resumePanel}<section className="panel"><div className="panel-heading"><div><h2>Resume matching profile</h2><p>Skills extracted from your uploaded resume inform opportunity scoring.</p></div><Sparkles className="subtle-icon" size={18} /></div>{resume ? <><div className="resume-summary"><b>{resume.skills.length} recognizable skills found</b><p>{resume.extractedCharacters.toLocaleString()} characters extracted from {resume.fileName}. Scanned/image-only resumes need OCR and are not silently guessed.</p></div><div className="skill-tags resume-skills">{resume.skills.map((skill) => <span key={skill}>{skill}</span>)}</div></> : <p className="empty-state">Upload your master resume to activate personalized skill matching. The current opportunity score uses the candidate skills configured in this project.</p>}</section></div>}
+        {active === "Resume Studio" && <div className="resume-workspace">{resumePanel}<section className="panel"><div className="panel-heading"><div><h2>Resume matching profile</h2><p>Skills extracted from your uploaded resume inform opportunity scoring.</p></div><Sparkles className="subtle-icon" size={18} /></div>{resume ? <><div className="resume-summary"><b>{resume.skills.length} recognizable skills found</b><p>{resume.extractedCharacters.toLocaleString()} characters extracted from {resume.fileName}. Scanned/image-only resumes need OCR and are not silently guessed.</p></div><div className="skill-tags resume-skills">{resume.skills.map((skill) => <span key={skill}>{skill}</span>)}</div></> : <p className="empty-state">Upload your master resume to activate personalized skill matching. The current opportunity score uses the candidate skills configured in this project.</p>}</section>
+        {tailorResult && <section className="panel tailored-draft-panel">
+          <div className="panel-heading"><div><h2>Tailored resume draft</h2><p>Based on {tailorResult.sourceResume}. Verify every claim before applying.</p></div><span className="count-pill">{tailorResult.analysis.estimatedCoverage === null ? "No skill tags" : `${tailorResult.analysis.estimatedCoverage}% tag coverage`}</span></div>
+          <div className="tailor-analysis"><div><b>Matched skills</b><div className="skill-tags">{tailorResult.analysis.matchedSkills.map((skill) => <span key={skill}>{skill}</span>)}{tailorResult.analysis.matchedSkills.length === 0 && <small>None detected</small>}</div></div><div><b>Skills not found in your resume</b><div className="skill-tags">{tailorResult.analysis.missingSkills.map((skill) => <span className="gap-tag" key={skill}>{skill}</span>)}{tailorResult.analysis.missingSkills.length === 0 && <small>None detected from job tags</small>}</div></div></div>
+          <p className="privacy-note">{tailorResult.analysis.caveat}</p>
+          <pre className="draft-preview">{tailorResult.markdown}</pre>
+          <div className="draft-actions"><a className="primary-button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(tailorResult.markdown)}`} download={tailorResult.fileName}>Download tailored draft <ArrowUpRight size={14} /></a><button className="secondary-button" onClick={() => setTailorResult(null)}>Close draft</button></div>
+        </section>}
+      </div>}
         {active === "Applications" && applicationsPanel}
         {["Company Research","Project Lab","Settings"].includes(active) && <section className="panel placeholder-panel"><span className="quick-icon violet"><Sparkles size={19} /></span><h2>{active} workspace</h2><p>This module is not connected yet. The live job feeds, private resume storage, and application tracker are already functional.</p>{active === "Settings" && <>
           <form className="notification-settings" onSubmit={saveNotifications}>
