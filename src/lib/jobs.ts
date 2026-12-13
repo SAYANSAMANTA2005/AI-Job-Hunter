@@ -9,7 +9,7 @@ export type Job = {
   mode: WorkMode;
   type: EmploymentType;
   match: number;
-  source: "Jobicy" | "Remote OK" | "Arbeitnow" | "Greenhouse" | "Lever";
+  source: "Jobicy" | "Remote OK" | "Arbeitnow" | "Ashby" | "Greenhouse" | "Lever";
   url: string;
   skills: string[];
   posted: string;
@@ -200,6 +200,44 @@ export function normalizeArbeitnow(payload: unknown, resumeText = ""): Job[] {
       posted: dateText(job.created_at),
       description,
       source: "Arbeitnow",
+      mode
+    }, resumeText);
+  }).filter((job): job is Job => Boolean(job));
+}
+
+export function normalizeAshby(payload: unknown, board: string, resumeText = ""): Job[] {
+  const rows = (payload as UnknownRecord | null)?.jobs;
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((raw): raw is UnknownRecord => typeof raw === "object" && raw !== null).map((job) => {
+    if (job.isListed === false) return null;
+    const secondary = Array.isArray(job.secondaryLocations)
+      ? job.secondaryLocations.map((item) => str((item as UnknownRecord).location)).filter(Boolean)
+      : [];
+    const location = [str(job.location, "Not specified"), ...secondary].filter(Boolean).join(" · ");
+    const locationType = str(job.locationType || job.workplaceType).toLowerCase();
+    const remote = job.isRemote === true || locationType.includes("remote");
+    const mode: WorkMode = remote ? "Remote"
+      : locationType.includes("hybrid") ? "Hybrid"
+      : locationType.includes("on-site") || locationType.includes("onsite") ? "On-site"
+      : "Unspecified";
+    const tags = [
+      str(job.department), str(job.team), ...list(job.tags),
+      ...list(job.employmentType), ...list(job.type)
+    ].filter(Boolean);
+    const compensation = job.compensation as UnknownRecord | undefined;
+    const salary = str(compensation?.scrapeableCompensationSalarySummary || compensation?.compensationTierSummary);
+    return canonicalJob({
+      id: `ashby-${board.toLowerCase()}-${str(job.id || job.jobUrl || job.title)}`,
+      company: board,
+      role: str(job.title),
+      location,
+      type: employmentType([...list(job.employmentType), ...list(job.type)]),
+      url: safeUrl(job.jobUrl || job.applyUrl),
+      tags,
+      posted: dateText(job.publishedAt || job.updatedAt),
+      description: str(job.descriptionPlain || job.description || job.descriptionHtml),
+      ...(salary ? { salary } : {}),
+      source: "Ashby",
       mode
     }, resumeText);
   }).filter((job): job is Job => Boolean(job));

@@ -4,7 +4,8 @@ A private, single-user career workspace built with Next.js App Router and TypeSc
 
 ## Implemented
 - Password-protected workspace using signed, HTTP-only session cookies.
-- Live remote-job ingestion from Jobicy and Remote OK, with source attribution and links to original postings.
+- Live remote-job ingestion from Jobicy (worldwide + APAC), Remote OK, and Arbeitnow, with source attribution and links to original postings.
+- Direct employer careers feeds via Ashby for OpenAI, Cursor, Perplexity and Replit where their public job boards are available; unlisted jobs are excluded.
 - Candidate profile-based matching, improved by text extracted from the uploaded master resume.
 - Private PDF/DOCX storage in Vercel Blob, text extraction, secure download and replacement.
 - Private application tracker with saved/applied/assessment/interview/rejected/offer/closed states.

@@ -1,12 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasValidSession } from "@/lib/auth";
-import { filterJobs, normalizeArbeitnow, normalizeJobicy, normalizeRemoteOk } from "@/lib/jobs";
+import { filterJobs, normalizeArbeitnow, normalizeAshby, normalizeJobicy, normalizeRemoteOk } from "@/lib/jobs";
 import { readPrivateJson } from "@/lib/private-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type ResumeProfile = { extractedText?: string };
+
+const ASHBY_BOARDS = [
+  { name: "OpenAI", slug: "openai" },
+  { name: "Cursor", slug: "cursor" },
+  { name: "Perplexity", slug: "perplexity" },
+  { name: "Replit", slug: "replit" }
+] as const;
+
+async function fetchAshbyBoards(resumeText: string) {
+  const results = await Promise.allSettled(ASHBY_BOARDS.map(async (board) => {
+    const response = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${board.slug}?includeCompensation=true`, {
+      headers: { Accept: "application/json", "User-Agent": "CareerPilotAI/0.1 personal-career-search" },
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error(`${board.name} returned HTTP ${response.status}`);
+    return normalizeAshby(await response.json(), board.name, resumeText);
+  }));
+  const jobs = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  const successfulBoards = results.filter((result) => result.status === "fulfilled").length;
+  if (!successfulBoards) throw new Error("No Ashby company job boards could be reached.");
+  return { jobs, successfulBoards, totalBoards: ASHBY_BOARDS.length };
+}
 async function loadResumeText(): Promise<string> {
   try {
     const profile = await readPrivateJson<ResumeProfile | null>("workspace/default-resume.json", null);
@@ -21,7 +44,7 @@ export async function GET(request: NextRequest) {
   const type = searchParams.get("type") ?? "All";
   const location = searchParams.get("location") ?? "";
   const resumeText = await loadResumeText();
-  const [jobicyResult, jobicyApacResult, remoteOkResult, arbeitnowResult] = await Promise.allSettled([
+  const [jobicyResult, jobicyApacResult, remoteOkResult, arbeitnowResult, ashbyResult] = await Promise.allSettled([
     fetch("https://jobicy.com/api/jobs?count=100", {
       headers: { Accept: "application/json", "User-Agent": "CareerPilotAI/0.1 personal-career-search" },
       next: { revalidate: 3600 }, signal: AbortSignal.timeout(12000)
@@ -49,20 +72,23 @@ export async function GET(request: NextRequest) {
     }).then(async (response) => {
       if (!response.ok) throw new Error(`Arbeitnow returned HTTP ${response.status}`);
       return normalizeArbeitnow(await response.json(), resumeText);
-    })
+    }),
+    fetchAshbyBoards(resumeText)
   ]);
   const jobs = [
     ...(jobicyResult.status === "fulfilled" ? jobicyResult.value : []),
     ...(jobicyApacResult.status === "fulfilled" ? jobicyApacResult.value : []),
     ...(remoteOkResult.status === "fulfilled" ? remoteOkResult.value : []),
-    ...(arbeitnowResult.status === "fulfilled" ? arbeitnowResult.value : [])
+    ...(arbeitnowResult.status === "fulfilled" ? arbeitnowResult.value : []),
+    ...(ashbyResult.status === "fulfilled" ? ashbyResult.value.jobs : [])
   ];
   const unique = Array.from(new Map(jobs.map((job) => [job.url, job])).values());
   const filtered = filterJobs(unique, { q: query, type, location, limit });
   const sources = [
     { name: "Jobicy", status: jobicyResult.status === "fulfilled" || jobicyApacResult.status === "fulfilled" ? "connected" : "unavailable", count: (jobicyResult.status === "fulfilled" ? jobicyResult.value.length : 0) + (jobicyApacResult.status === "fulfilled" ? jobicyApacResult.value.length : 0), attribution: "Global and APAC feed queries; original Jobicy links retained." },
     { name: "Remote OK", status: remoteOkResult.status === "fulfilled" ? "connected" : "unavailable", count: remoteOkResult.status === "fulfilled" ? remoteOkResult.value.length : 0, attribution: "Remote OK credited on displayed listings." },
-    { name: "Arbeitnow", status: arbeitnowResult.status === "fulfilled" ? "connected" : "unavailable", count: arbeitnowResult.status === "fulfilled" ? arbeitnowResult.value.length : 0, attribution: "Arbeitnow links to original employer postings; primarily Europe-focused." }
+    { name: "Arbeitnow", status: arbeitnowResult.status === "fulfilled" ? "connected" : "unavailable", count: arbeitnowResult.status === "fulfilled" ? arbeitnowResult.value.length : 0, attribution: "Arbeitnow links to original employer postings; primarily Europe-focused." },
+    { name: "Company careers (Ashby)", status: ashbyResult.status === "fulfilled" ? "connected" : "unavailable", count: ashbyResult.status === "fulfilled" ? ashbyResult.value.jobs.length : 0, attribution: ashbyResult.status === "fulfilled" ? `${ashbyResult.value.successfulBoards}/${ashbyResult.value.totalBoards} direct company boards connected.` : "Direct careers-board feeds unavailable." }
   ];
   const failed = sources.every((source) => source.status === "unavailable");
   return NextResponse.json({

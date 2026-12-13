@@ -67,4 +67,33 @@ describe("job providers", () => {
     expect(Number.isNaN(Date.parse(jobs[0].posted))).toBe(false);
   });
 
+
+  it("normalizes public Ashby postings, compensation, and location type", () => {
+    const jobs = normalizeAshby({ jobs: [{
+      title: "Software Engineer, New Grad 2027",
+      location: "San Francisco; New York",
+      secondaryLocations: [{ location: "Remote - USA" }],
+      isRemote: false,
+      locationType: "On-site",
+      employmentType: "Full-time",
+      isListed: true,
+      department: "Engineering",
+      publishedAt: "2026-12-01T00:00:00Z",
+      jobUrl: "https://jobs.ashbyhq.com/cursor/example",
+      descriptionPlain: "Build React, TypeScript and C++ products.",
+      compensation: { compensationTierSummary: "$120k–$170k" }
+    }, {
+      title: "Unlisted Draft",
+      jobUrl: "https://jobs.ashbyhq.com/cursor/draft",
+      isListed: false
+    }] }, "Cursor");
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].source).toBe("Ashby");
+    expect(jobs[0].company).toBe("Cursor");
+    expect(jobs[0].mode).toBe("On-site");
+    expect(jobs[0].skills).toContain("React");
+    expect(jobs[0].salary).toContain("$120k");
+  });
+
+
 });
