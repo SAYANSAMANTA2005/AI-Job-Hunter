@@ -5,5 +5,8 @@
       "path": "/api/cron/job-digest",
       "schedule": "30 1 * * *"
     }
+  ],
+  "regions": [
+    "bom1"
   ]
 }
