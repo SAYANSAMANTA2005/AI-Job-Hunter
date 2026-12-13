@@ -33,7 +33,7 @@ const STORE_PATH = "workspace/activity-events.json";
 const MAX_EVENTS = 1500;
 const SAFE_KINDS = new Set<ActivityKind>([
   "job_viewed", "job_opened", "job_dismissed", "approval_requested",
-  "approval_granted", "approval_denied", "workflow_mode_changed"
+  "approval_granted", "approval_denied", "workflow_mode_changed", "resume_downloaded"
 ]);
 
 export function sanitizeClientActivity(input: unknown): Omit<ActivityEvent, "id" | "occurredAt"> | null {
