@@ -34,7 +34,8 @@ describe("evidence-based resume tailoring", () => {
   it("selects evidence lines without inventing project facts", () => {
     const result = buildTailoredDraft(job, resume);
     expect(result.markdown).toContain("Built Python backend services with PostgreSQL database integration.");
-    expect(result.markdown).not.toContain("Expert in Docker");\n    expect(result.markdown).toContain("Sayan Samanta");
+    expect(result.markdown).not.toContain("Expert in Docker");
+    expect(result.markdown).toContain("Sayan Samanta");
     expect(result.analysis.evidenceLines).toBeGreaterThan(0);
   });
 });
