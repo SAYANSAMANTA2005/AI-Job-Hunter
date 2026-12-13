@@ -35,7 +35,7 @@ export async function PATCH(request: NextRequest) {
       title: "Application workflow updated",
       description: `Application workflow changed to ${settings.mode} mode.`,
       status: settings.mode
-    });
+    }).catch(() => undefined);
     return NextResponse.json({ settings, automation: { mode: settings.mode, adapterCount: 0, canSubmitAutomatically: false } });
   } catch {
     return NextResponse.json({ error: "Could not save application workflow settings." }, { status: 503 });
