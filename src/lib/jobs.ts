@@ -18,7 +18,7 @@ export type Job = {
 };
 
 type UnknownRecord = Record<string, unknown>;
-const PROFILE_SKILLS = [
+const DEFAULT_CANDIDATE_SKILLS = [\n  "C++", "Java", "Python", "JavaScript", "SQL", "Node.js", "Express",\n  "React", "Vite", "Tailwind CSS", "SQLite", "MySQL", "PostgreSQL"\n];\n\nconst PROFILE_SKILLS = [
   "C++", "Python", "Java", "JavaScript", "TypeScript", "React", "Next.js",
   "Node.js", "Express", "SQL", "PostgreSQL", "MySQL", "SQLite", "Docker",
   "Linux", "Git", "REST API", "Redis", "Kafka", "Go", "Kubernetes",
@@ -89,7 +89,7 @@ function extractSkills(text: string, tags: string[]): string[] {
 export function scoreJob(job: Pick<Job, "role" | "location" | "skills" | "description" | "type">, resumeText = ""): number {
   const title = job.role.toLowerCase();
   const jobContent = `${job.role} ${job.description ?? ""} ${job.skills.join(" ")}`.toLowerCase();
-  const profileContent = resumeText.trim() ? resumeText.toLowerCase() : PROFILE_SKILLS.join(" ").toLowerCase();
+  const profileContent = resumeText.trim() ? resumeText.toLowerCase() : DEFAULT_CANDIDATE_SKILLS.join(" ").toLowerCase();
   const matchedSkills = PROFILE_SKILLS.filter((skill) => {
     const needle = skill.toLowerCase();
     return jobContent.includes(needle) && profileContent.includes(needle);
@@ -139,7 +139,7 @@ export function normalizeJobicy(payload: unknown, resumeText = ""): Job[] {
     const min = str(job.salaryMin);
     const max = str(job.salaryMax);
     const currency = str(job.salaryCurrency);
-    const salary = min && max ? `${currency} ${min}–${max} / ${str(job.salaryPeriod)}`.trim() : "";
+    const salary = min && max && Number(min) > 0 && Number(max) > 0 ? `${currency} ${min}–${max} / ${str(job.salaryPeriod)}`.trim() : "";
     return canonicalJob({
       id: `jobicy-${str(job.id)}`,
       company: str(job.companyName),
