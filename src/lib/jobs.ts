@@ -60,6 +60,16 @@ function employmentType(values: string[]): EmploymentType {
   if (value.includes("full-time") || value.includes("full time") || value.includes("permanent")) return "Full-time";
   return "Other";
 }
+function dateText(value: unknown): string {
+  if (typeof value === "number" || (typeof value === "string" && /^\\d{10,13}$/.test(value))) {
+    const numeric = Number(value);
+    const date = new Date(numeric < 100000000000 ? numeric * 1000 : numeric);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+  }
+  const candidate = str(value);
+  const timestamp = Date.parse(candidate);
+  return Number.isNaN(timestamp) ? candidate : new Date(timestamp).toISOString();
+}
 function compactText(value: string): string {
   return value.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
 }
@@ -133,7 +143,7 @@ export function normalizeJobicy(payload: unknown, resumeText = ""): Job[] {
       type: employmentType(types),
       url: safeUrl(job.url),
       tags: [...list(job.jobIndustry), ...types, str(job.jobLevel)],
-      posted: str(job.pubDate),
+      posted: dateText(job.pubDate),
       description: str(job.jobDescription || job.jobExcerpt),
       salary,
       source: "Jobicy"
@@ -156,7 +166,7 @@ export function normalizeRemoteOk(payload: unknown, resumeText = ""): Job[] {
       type: employmentType(tags),
       url: safeUrl(job.url),
       tags,
-      posted: str(job.date),
+      posted: dateText(job.date),
       description: str(job.description),
       salary,
       source: "Remote OK"
@@ -187,7 +197,7 @@ export function normalizeArbeitnow(payload: unknown, resumeText = ""): Job[] {
       type: employmentType(list(job.job_types)),
       url: safeUrl(job.url),
       tags,
-      posted: str(job.created_at),
+      posted: dateText(job.created_at),
       description,
       source: "Arbeitnow",
       mode

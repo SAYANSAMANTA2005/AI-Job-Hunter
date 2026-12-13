@@ -56,4 +56,15 @@ describe("job providers", () => {
     expect(jobs[0].mode).toBe("Unspecified");
   });
 
+
+  it("normalizes Unix-second publication dates to ISO timestamps", () => {
+    const jobs = normalizeArbeitnow({ data: [{
+      slug: "epoch-date", company_name: "Date Test", title: "Python Developer",
+      location: "Berlin", remote: false, job_types: [], url: "https://www.arbeitnow.com/jobs/epoch-date",
+      created_at: 1796923854, description: "Python service."
+    }] });
+    expect(jobs).toHaveLength(1);
+    expect(Number.isNaN(Date.parse(jobs[0].posted))).toBe(false);
+  });
+
 });

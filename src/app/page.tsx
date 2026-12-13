@@ -131,7 +131,8 @@ export default function Home() {
     const matchesMode = workMode === "All" || job.mode === workMode;
     const location = job.location.toLowerCase();
     const matchesLocation = locationFilter === "All" ||
-      (locationFilter === "India" && /india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|noida|chennai|kolkata/.test(location)) ||
+      (locationFilter === "India" && /india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|noida|chennai|kolkata|worldwide|anywhere/.test(location)) ||
+      (locationFilter === "APAC" && /asia|apac|india|singapore|australia|japan|korea|worldwide|anywhere/.test(location)) ||
       (locationFilter === "Europe" && /europe|germany|uk|united kingdom|france|netherlands|berlin/.test(location)) ||
       (locationFilter === "USA" && /united states|usa|us |new york|california|san francisco|seattle|austin/.test(location));
     const haystack = `${job.role} ${job.company} ${job.location} ${job.skills.join(" ")}`.toLowerCase();
@@ -207,7 +208,7 @@ export default function Home() {
     <div className="search-controls">
       <label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search roles, companies or skills…" /></label>
       <select aria-label="Filter by job type" value={filter} onChange={(event) => setFilter(event.target.value)}><option>All</option><option>Internship</option><option>Full-time</option><option>Contract</option><option>Part-time</option></select>
-      <select aria-label="Filter by location region" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option>All</option><option>India</option><option>Europe</option><option>USA</option></select>
+      <select aria-label="Filter by location region" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option>All</option><option>India</option><option>APAC</option><option>Europe</option><option>USA</option></select>
       <select aria-label="Filter by work mode" value={workMode} onChange={(event) => setWorkMode(event.target.value)}><option>All</option><option>Remote</option><option>Hybrid</option><option>On-site</option><option>Unspecified</option></select>
     </div>
     {jobLoading && jobs.length === 0 && <p className="empty-state">Fetching live remote opportunities…</p>}

@@ -21,12 +21,19 @@ export async function GET(request: NextRequest) {
   const type = searchParams.get("type") ?? "All";
   const location = searchParams.get("location") ?? "";
   const resumeText = await loadResumeText();
-  const [jobicyResult, remoteOkResult, arbeitnowResult] = await Promise.allSettled([
-    fetch("https://jobicy.com/api/v2/remote-jobs?count=100", {
+  const [jobicyResult, jobicyApacResult, remoteOkResult, arbeitnowResult] = await Promise.allSettled([
+    fetch("https://jobicy.com/api/jobs?count=100", {
       headers: { Accept: "application/json", "User-Agent": "CareerPilotAI/0.1 personal-career-search" },
       next: { revalidate: 3600 }, signal: AbortSignal.timeout(12000)
     }).then(async (response) => {
       if (!response.ok) throw new Error(`Jobicy returned HTTP ${response.status}`);
+      return normalizeJobicy(await response.json(), resumeText);
+    }),
+    fetch("https://jobicy.com/api/jobs?count=100&geo=apac", {
+      headers: { Accept: "application/json", "User-Agent": "CareerPilotAI/0.1 personal-career-search" },
+      next: { revalidate: 3600 }, signal: AbortSignal.timeout(12000)
+    }).then(async (response) => {
+      if (!response.ok) throw new Error(`Jobicy APAC returned HTTP ${response.status}`);
       return normalizeJobicy(await response.json(), resumeText);
     }),
     fetch("https://remoteok.com/api", {
@@ -46,13 +53,14 @@ export async function GET(request: NextRequest) {
   ]);
   const jobs = [
     ...(jobicyResult.status === "fulfilled" ? jobicyResult.value : []),
+    ...(jobicyApacResult.status === "fulfilled" ? jobicyApacResult.value : []),
     ...(remoteOkResult.status === "fulfilled" ? remoteOkResult.value : []),
     ...(arbeitnowResult.status === "fulfilled" ? arbeitnowResult.value : [])
   ];
   const unique = Array.from(new Map(jobs.map((job) => [job.url, job])).values());
   const filtered = filterJobs(unique, { q: query, type, location, limit });
   const sources = [
-    { name: "Jobicy", status: jobicyResult.status === "fulfilled" ? "connected" : "unavailable", count: jobicyResult.status === "fulfilled" ? jobicyResult.value.length : 0, attribution: "Original Jobicy listing link retained." },
+    { name: "Jobicy", status: jobicyResult.status === "fulfilled" || jobicyApacResult.status === "fulfilled" ? "connected" : "unavailable", count: (jobicyResult.status === "fulfilled" ? jobicyResult.value.length : 0) + (jobicyApacResult.status === "fulfilled" ? jobicyApacResult.value.length : 0), attribution: "Global and APAC feed queries; original Jobicy links retained." },
     { name: "Remote OK", status: remoteOkResult.status === "fulfilled" ? "connected" : "unavailable", count: remoteOkResult.status === "fulfilled" ? remoteOkResult.value.length : 0, attribution: "Remote OK credited on displayed listings." },
     { name: "Arbeitnow", status: arbeitnowResult.status === "fulfilled" ? "connected" : "unavailable", count: arbeitnowResult.status === "fulfilled" ? arbeitnowResult.value.length : 0, attribution: "Arbeitnow links to original employer postings; primarily Europe-focused." }
   ];
